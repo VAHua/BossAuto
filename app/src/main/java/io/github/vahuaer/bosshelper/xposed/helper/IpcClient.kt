@@ -6,9 +6,24 @@ import android.os.Bundle
 import de.robv.android.xposed.XposedBridge
 import io.github.vahuaer.bosshelper.data.ConfigRepository
 import io.github.vahuaer.bosshelper.ipc.BossHelperProvider
+import java.util.concurrent.Executors
 
 object IpcClient {
     private val PROVIDER_URI: Uri = Uri.parse("content://${BossHelperProvider.AUTHORITY}")
+
+    /**
+     * 所有 IPC 都在后台线程执行，避免控制端 App 被系统冻结时阻塞 BOSS 主线程。
+     */
+    private val ioExecutor = Executors.newFixedThreadPool(3) { runnable ->
+        Thread(runnable, "BossAuto-Ipc").apply { isDaemon = true }
+    }
+
+    @Volatile
+    private var cached: RemoteSnapshot? = null
+
+    @Volatile
+    private var refreshing = false
+    private var lastRefreshAt = 0L
 
     data class RemoteSnapshot(
         val autoEnabled: Boolean,
@@ -24,6 +39,40 @@ object IpcClient {
         val todaySuccessCount: Int
     )
 
+    fun cachedSnapshot(): RemoteSnapshot? = cached
+
+    fun updateCachedAutoEnabled(enabled: Boolean) {
+        val current = cached ?: return
+        cached = current.copy(autoEnabled = enabled)
+    }
+
+    /**
+     * 异步刷新配置；主线程不会等待。
+     * 如果 provider 被冻结，后台线程会卡住，但自动化的主循环继续使用上一次缓存。
+     */
+    fun refreshSnapshotAsync(context: Context, force: Boolean = false) {
+        val now = System.currentTimeMillis()
+        if (refreshing) return
+        if (!force && now - lastRefreshAt < 2_500L) return
+        refreshing = true
+        ioExecutor.execute {
+            try {
+                val snapshot = fetchSnapshot(context)
+                if (snapshot != null) {
+                    cached = snapshot
+                    lastRefreshAt = System.currentTimeMillis()
+                }
+            } catch (t: Throwable) {
+                XposedBridge.log("BOSS Auto IPC refresh error: ${t.message}")
+            } finally {
+                refreshing = false
+            }
+        }
+    }
+
+    /**
+     * 同步读取（仅后台线程使用）。
+     */
     fun fetchSnapshot(context: Context): RemoteSnapshot? {
         return try {
             val bundle = context.contentResolver.call(
@@ -75,36 +124,42 @@ object IpcClient {
     }
 
     fun heartbeat(context: Context, loaded: Boolean = true) {
-        try {
-            val extras = Bundle().apply { putBoolean("loaded", loaded) }
-            context.contentResolver.call(
-                PROVIDER_URI,
-                BossHelperProvider.METHOD_HEARTBEAT,
-                null,
-                extras
-            )
-        } catch (e: Throwable) {
-            XposedBridge.log("BOSS Auto IPC heartbeat error: ${e.message}")
+        ioExecutor.execute {
+            try {
+                val extras = Bundle().apply { putBoolean("loaded", loaded) }
+                context.contentResolver.call(
+                    PROVIDER_URI,
+                    BossHelperProvider.METHOD_HEARTBEAT,
+                    null,
+                    extras
+                )
+            } catch (e: Throwable) {
+                XposedBridge.log("BOSS Auto IPC heartbeat error: ${e.message}")
+            }
         }
     }
 
     fun setRunningState(context: Context, running: Boolean) {
-        try {
-            val extras = Bundle().apply {
-                putBoolean("auto_enabled", running)
+        updateCachedAutoEnabled(running)
+        ioExecutor.execute {
+            try {
+                val extras = Bundle().apply { putBoolean("auto_enabled", running) }
+                context.contentResolver.call(
+                    PROVIDER_URI,
+                    BossHelperProvider.METHOD_SET_RUNNING,
+                    null,
+                    extras
+                )
+            } catch (e: Throwable) {
+                XposedBridge.log("BOSS Auto IPC setRunningState error: ${e.message}")
             }
-            context.contentResolver.call(
-                PROVIDER_URI,
-                BossHelperProvider.METHOD_SET_RUNNING,
-                null,
-                extras
-            )
-        } catch (e: Throwable) {
-            XposedBridge.log("BOSS Auto IPC setRunningState error: ${e.message}")
         }
     }
 
-    fun reportLogAndStat(
+    /**
+     * 异步写日志/统计，主线程不等待 provider。
+     */
+    fun reportLogAndStatAsync(
         context: Context,
         type: String,
         message: String,
@@ -113,26 +168,27 @@ object IpcClient {
         deltaSuccess: Int = 0,
         deltaSkip: Int = 0,
         deltaFail: Int = 0
-    ): Bundle? {
-        return try {
-            val extras = Bundle().apply {
-                putString("type", type)
-                putString("message", message)
-                putInt("delta_scan", deltaScan)
-                putInt("delta_match", deltaMatch)
-                putInt("delta_success", deltaSuccess)
-                putInt("delta_skip", deltaSkip)
-                putInt("delta_fail", deltaFail)
+    ) {
+        ioExecutor.execute {
+            try {
+                val extras = Bundle().apply {
+                    putString("type", type)
+                    putString("message", message)
+                    putInt("delta_scan", deltaScan)
+                    putInt("delta_match", deltaMatch)
+                    putInt("delta_success", deltaSuccess)
+                    putInt("delta_skip", deltaSkip)
+                    putInt("delta_fail", deltaFail)
+                }
+                context.contentResolver.call(
+                    PROVIDER_URI,
+                    BossHelperProvider.METHOD_LOG_AND_STAT,
+                    null,
+                    extras
+                )
+            } catch (e: Throwable) {
+                XposedBridge.log("BOSS Auto IPC reportLogAndStat error: ${e.message}")
             }
-            context.contentResolver.call(
-                PROVIDER_URI,
-                BossHelperProvider.METHOD_LOG_AND_STAT,
-                null,
-                extras
-            )
-        } catch (e: Throwable) {
-            XposedBridge.log("BOSS Auto IPC reportLogAndStat error: ${e.message}")
-            null
         }
     }
 
@@ -144,22 +200,24 @@ object IpcClient {
         salary: String,
         region: String
     ) {
-        try {
-            val extras = Bundle().apply {
-                putString("job_key", jobKey)
-                putString("job_title", jobTitle)
-                putString("company_name", companyName)
-                putString("salary", salary)
-                putString("region", region)
+        ioExecutor.execute {
+            try {
+                val extras = Bundle().apply {
+                    putString("job_key", jobKey)
+                    putString("job_title", jobTitle)
+                    putString("company_name", companyName)
+                    putString("salary", salary)
+                    putString("region", region)
+                }
+                context.contentResolver.call(
+                    PROVIDER_URI,
+                    BossHelperProvider.METHOD_MARK_DELIVERED,
+                    null,
+                    extras
+                )
+            } catch (e: Throwable) {
+                XposedBridge.log("BOSS Auto IPC markDelivered error: ${e.message}")
             }
-            context.contentResolver.call(
-                PROVIDER_URI,
-                BossHelperProvider.METHOD_MARK_DELIVERED,
-                null,
-                extras
-            )
-        } catch (e: Throwable) {
-            XposedBridge.log("BOSS Auto IPC markDelivered error: ${e.message}")
         }
     }
 }

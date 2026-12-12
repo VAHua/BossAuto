@@ -309,7 +309,7 @@ object NetworkProbe {
         try {
             val app = AndroidAppHelper.currentApplication()
             if (app != null) {
-                IpcClient.reportLogAndStat(app, type, message)
+                IpcClient.reportLogAndStatAsync(app, type, message)
             }
         } catch (t: Throwable) {
             XposedBridge.log("$TAG forward log failed: ${t.message}")

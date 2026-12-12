@@ -86,6 +86,8 @@ object BossHookEngine {
     private var offscreenModeLogged = false
     private var lastBgLoadAt = 0L
     private var bgLoadUnavailableLogged = false
+    // 前台时缓存的 RecyclerView，后台不可见时仍可读取 Adapter 数据
+    private var cachedListRef: WeakReference<View>? = null
 
     // 前台状态与后台唤醒锁
     @Volatile
@@ -192,18 +194,24 @@ object BossHookEngine {
 
     private fun syncConfigFromProvider(activity: Activity) {
         IpcClient.heartbeat(activity, true)
-        val snapshot = IpcClient.fetchSnapshot(activity) ?: return
-        NetworkProbe.enabled = snapshot.networkProbeEnabled
-        isAutoRunning = snapshot.autoEnabled
-        deliveredJobKeys.addAll(snapshot.deliveredKeys)
-        statScan = snapshot.scanCount
-        statMatch = snapshot.matchCount
-        statSuccess = snapshot.successCount
-        statSkip = snapshot.skipCount
-        statFail = snapshot.failCount
-        statTodaySuccess = snapshot.todaySuccessCount
+        // 异步刷新，避免控制端 App 被冻结时阻塞 BOSS 主线程
+        IpcClient.refreshSnapshotAsync(activity, force = true)
 
-        updateOverlay(activity, snapshot.floatWindowEnabled)
+        val snapshot = IpcClient.cachedSnapshot()
+        if (snapshot != null) {
+            NetworkProbe.enabled = snapshot.networkProbeEnabled
+            isAutoRunning = snapshot.autoEnabled
+            deliveredJobKeys.addAll(snapshot.deliveredKeys)
+            statScan = snapshot.scanCount
+            statMatch = snapshot.matchCount
+            statSuccess = snapshot.successCount
+            statSkip = snapshot.skipCount
+            statFail = snapshot.failCount
+            statTodaySuccess = snapshot.todaySuccessCount
+            updateOverlay(activity, snapshot.floatWindowEnabled)
+        } else {
+            updateOverlay(activity, true)
+        }
     }
 
     private fun updateOverlay(activity: Activity, floatWindowEnabled: Boolean = true) {
@@ -229,7 +237,7 @@ object BossHookEngine {
                     currentStatusHint = "已手动暂停"
                 }
                 IpcClient.setRunningState(activity, newRunning)
-                IpcClient.reportLogAndStat(
+                IpcClient.reportLogAndStatAsync(
                     context = activity,
                     type = "INFO",
                     message = if (newRunning) "用户在悬浮窗启动了自动投递" else "用户在悬浮窗暂停了自动投递"
@@ -291,7 +299,8 @@ object BossHookEngine {
                 val activity = topActivityRef?.get()
                 if (activity != null && !activity.isFinishing && !activity.isDestroyed) {
                     sendHeartbeat(activity)
-                    IpcClient.fetchSnapshot(activity)?.let { snapshot ->
+                    IpcClient.refreshSnapshotAsync(activity)
+                    IpcClient.cachedSnapshot()?.let { snapshot ->
                         val wasAutoEnabled = lastAutoEnabled
                         // 用户从暂停切到运行时，重新执行一次“到底再回顶”的预加载
                         if (snapshot.autoEnabled && !wasAutoEnabled) {
@@ -623,8 +632,19 @@ object BossHookEngine {
     ) {
         // 预加载：先把列表滚到底部，再回到顶部，然后才开始筛选投递
         if (!preloadDone) {
-            handlePreload(activity, rootView)
-            return
+            if (resumedActivityCount == 0) {
+                // 后台无法可靠滑动列表，直接跳过预加载，处理 Adapter 中已加载的岗位
+                preloadDone = true
+                preloadStage = PreloadStage.IDLE
+                recordEvent(
+                    activity,
+                    type = "INFO",
+                    message = "后台模式：跳过预加载，直接处理已加载岗位"
+                )
+            } else {
+                handlePreload(activity, rootView)
+                return
+            }
         }
 
         // 极速模式 / 后端直投：直接从 Adapter 数据源读取职位
@@ -635,6 +655,14 @@ object BossHookEngine {
         val cards = extractJobCardsFromViewTree(rootView)
 
         if (cards.isEmpty()) {
+            if (resumedActivityCount == 0) {
+                // 后台窗口不可见，无法滑动；尝试让 BOSS 自己加载下一页
+                currentStatusHint = "后台等待列表更新..."
+                maybeRequestBackgroundPage(activity, config)
+                stepDelayOverride = 2_500L
+                updateOverlay(activity, true)
+                return
+            }
             noCardCycles++
             currentStatusHint = "等待岗位列表加载... (第${noCardCycles}次)"
             updateOverlay(activity, true)
@@ -836,7 +864,12 @@ object BossHookEngine {
             )
         }
 
-        val recyclerView = ScrollHelper.findVerticalScrollableView(rootView) ?: return false
+        val foundList = ScrollHelper.findVerticalScrollableView(rootView)
+        if (foundList != null) {
+            cachedListRef = WeakReference(foundList)
+        }
+        // 后台窗口不可见时回退到前台缓存的 RecyclerView
+        val recyclerView = foundList ?: cachedListRef?.get() ?: return false
         val jobs = AdapterDataExtractor.extract(recyclerView)
         if (jobs.isEmpty()) return false
 
@@ -1597,7 +1630,16 @@ object BossHookEngine {
         deltaFail: Int = 0
     ) {
         XposedBridge.log("BOSS Auto [$type]: $message")
-        val reply = IpcClient.reportLogAndStat(
+
+        // 本地先更新，保证 UI 与流程不依赖 provider 响应
+        statScan += deltaScan
+        statMatch += deltaMatch
+        statSuccess += deltaSuccess
+        statSkip += deltaSkip
+        statFail += deltaFail
+        statTodaySuccess += deltaSuccess
+
+        IpcClient.reportLogAndStatAsync(
             context = activity,
             type = type,
             message = message,
@@ -1607,21 +1649,6 @@ object BossHookEngine {
             deltaSkip = deltaSkip,
             deltaFail = deltaFail
         )
-        if (reply != null) {
-            statScan = reply.getInt("scan_count", statScan + deltaScan)
-            statMatch = reply.getInt("match_count", statMatch + deltaMatch)
-            statSuccess = reply.getInt("success_count", statSuccess + deltaSuccess)
-            statSkip = reply.getInt("skip_count", statSkip + deltaSkip)
-            statFail = reply.getInt("fail_count", statFail + deltaFail)
-            statTodaySuccess = reply.getInt("today_success_count", statTodaySuccess + deltaSuccess)
-        } else {
-            statScan += deltaScan
-            statMatch += deltaMatch
-            statSuccess += deltaSuccess
-            statSkip += deltaSkip
-            statFail += deltaFail
-            statTodaySuccess += deltaSuccess
-        }
         updateOverlay(activity, true)
     }
 }

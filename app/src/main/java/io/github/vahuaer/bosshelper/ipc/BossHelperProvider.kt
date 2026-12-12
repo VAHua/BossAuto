@@ -13,6 +13,7 @@ import io.github.vahuaer.bosshelper.data.ConfigRepository
 import io.github.vahuaer.bosshelper.data.entity.DeliveryLogEntity
 import io.github.vahuaer.bosshelper.data.entity.DeliveredJobEntity
 import io.github.vahuaer.bosshelper.data.entity.StatsEntity
+import io.github.vahuaer.bosshelper.service.KeepAliveService
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -94,6 +95,11 @@ class BossHelperProvider : ContentProvider() {
             METHOD_SET_RUNNING -> {
                 val running = extras?.getBoolean("auto_enabled", false) ?: false
                 ConfigRepository.setAutoEnabled(ctx, running)
+                if (running) {
+                    KeepAliveService.start(ctx)
+                } else {
+                    KeepAliveService.stop(ctx)
+                }
                 ctx.contentResolver.notifyChange(BASE_URI, null)
                 reply.putBoolean("ok", true)
             }

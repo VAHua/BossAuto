@@ -23,6 +23,7 @@ import io.github.vahuaer.bosshelper.BossApplication
 import io.github.vahuaer.bosshelper.data.ConfigRepository
 import io.github.vahuaer.bosshelper.data.entity.DeliveryLogEntity
 import io.github.vahuaer.bosshelper.data.entity.StatsEntity
+import io.github.vahuaer.bosshelper.service.KeepAliveService
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -71,6 +72,12 @@ fun DashboardScreen(
         else -> MaterialTheme.colorScheme.error
     }
 
+    LaunchedEffect(Unit) {
+        if (isAutoEnabled) {
+            KeepAliveService.start(context)
+        }
+    }
+
     val maxDailyLimit = remember {
         prefs.getString(ConfigRepository.KEY_MAX_DAILY, "150")?.toIntOrNull() ?: 150
     }
@@ -115,6 +122,11 @@ fun DashboardScreen(
                         onCheckedChange = { enabled ->
                             isAutoEnabled = enabled
                             ConfigRepository.setAutoEnabled(context, enabled)
+                            if (enabled) {
+                                KeepAliveService.start(context)
+                            } else {
+                                KeepAliveService.stop(context)
+                            }
                             scope.launch {
                                 dao.insertLog(
                                     DeliveryLogEntity(

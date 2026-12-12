@@ -1,5 +1,8 @@
 package io.github.vahuaer.bosshelper.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -16,7 +19,11 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import io.github.vahuaer.bosshelper.BossApplication
+import io.github.vahuaer.bosshelper.data.ConfigRepository
+import io.github.vahuaer.bosshelper.service.KeepAliveService
 import io.github.vahuaer.bosshelper.ui.screens.AboutScreen
 import io.github.vahuaer.bosshelper.ui.screens.BlacklistScreen
 import io.github.vahuaer.bosshelper.ui.screens.DashboardScreen
@@ -26,6 +33,23 @@ import io.github.vahuaer.bosshelper.ui.theme.BossAutoTheme
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        if (ConfigRepository.isAutoEnabled(this)) {
+            KeepAliveService.start(this)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            ActivityCompat.requestPermissions(
+                this,
+                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                1001
+            )
+        }
+
         val dao = BossApplication.getInstance().database.bossDao()
 
         setContent {
