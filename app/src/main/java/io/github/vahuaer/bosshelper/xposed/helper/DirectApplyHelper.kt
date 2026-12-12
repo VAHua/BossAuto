@@ -21,6 +21,13 @@ object DirectApplyHelper {
 
     data class Result(val invoked: Boolean, val reason: String)
 
+    /**
+     * 直投进行中时抑制 BOSS 的页面跳转（成功后 CreateFriendManager 会跳到聊天页）。
+     * 由 j3.c Hook 读取，避免后台启动 Activity 失败以及多余的页面切换。
+     */
+    @Volatile
+    var suppressNavigation: Boolean = false
+
     fun apply(
         activity: Activity,
         job: AdapterDataExtractor.RawJob,
@@ -31,6 +38,7 @@ object DirectApplyHelper {
         }
 
         return try {
+            suppressNavigation = true
             val classLoader = activity.classLoader
             val managerClass = XposedHelpers.findClass(
                 "com.hpbr.bosszhipin.chat.CreateFriendManager",
@@ -60,6 +68,7 @@ object DirectApplyHelper {
             ) { _, method, args ->
                 val arg = args?.firstOrNull()
                 try {
+                    suppressNavigation = false
                     when {
                         method.name == "a" -> onResult(true, "ok")
                         method.name == "b" -> onResult(false, describeError(arg))
@@ -78,9 +87,14 @@ object DirectApplyHelper {
             XposedHelpers.callMethod(manager, "h", params, proxy)
             Result(true, "sent")
         } catch (t: Throwable) {
+            suppressNavigation = false
             XposedBridge.log("BOSS Auto [Direct] apply failed: ${t.message}")
             Result(false, t.message ?: t.javaClass.simpleName)
         }
+    }
+
+    fun clearNavigationSuppression() {
+        suppressNavigation = false
     }
 
     private fun callSetter(target: Any, name: String, value: Any?) {

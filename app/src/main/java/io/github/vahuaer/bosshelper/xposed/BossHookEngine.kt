@@ -82,6 +82,7 @@ object BossHookEngine {
     private var directApplyInFlight = false
     private var directApplyStartedAt = 0L
     private var directApplyLogged = false
+    private var offscreenModeLogged = false
 
     // 前台状态与后台唤醒锁
     @Volatile
@@ -140,6 +141,7 @@ object BossHookEngine {
                         topActivityRef = WeakReference(activity)
                         resumedActivityCount++
                         backgroundWarned = false
+                        offscreenModeLogged = false
                         XposedBridge.log("BOSS Auto: Resumed Activity -> ${activity.javaClass.name}")
 
                         syncConfigFromProvider(activity)
@@ -168,6 +170,20 @@ object BossHookEngine {
             )
         } catch (e: Throwable) {
             XposedBridge.log("BOSS Auto: Hook Activity.onPause failed: ${e.message}")
+        }
+
+        // 后端直投期间抑制 BOSS 的成功跳转（跳到聊天页），保持无界面直投
+        try {
+            val j3Class = XposedHelpers.findClass("com.hpbr.bosszhipin.utils.j3", lpparam.classLoader)
+            XposedBridge.hookAllMethods(j3Class, "c", object : XC_MethodHook() {
+                override fun beforeHookedMethod(param: MethodHookParam) {
+                    if (DirectApplyHelper.suppressNavigation) {
+                        param.result = null
+                    }
+                }
+            })
+        } catch (e: Throwable) {
+            XposedBridge.log("BOSS Auto: Hook j3.c failed: ${e.message}")
         }
     }
 
@@ -808,6 +824,7 @@ object BossHookEngine {
     ): Boolean {
         if (directApplyInFlight && System.currentTimeMillis() - directApplyStartedAt > 15_000L) {
             directApplyInFlight = false
+            DirectApplyHelper.clearNavigationSuppression()
             recordEvent(
                 activity,
                 type = "ERROR",
@@ -824,10 +841,31 @@ object BossHookEngine {
             config.detailExcludeKeywords.isNotEmpty()
 
         var visibleHandled = false
+        var offscreenHandled = false
         for (job in jobs) {
-            val cardView = job.itemView ?: continue
-            if (!cardView.isShown) continue
-            visibleHandled = true
+            val cardView = job.itemView
+            val canDirectByData = config.directApply &&
+                job.friendId.isNotBlank() &&
+                job.jobId.isNotBlank() &&
+                job.securityId.isNotBlank()
+
+            // 后台/离屏时，itemView 可能为 null，但 Adapter 数据仍然完整，L2 可以直接投递
+            if (cardView == null && !canDirectByData) continue
+            if (cardView != null && !cardView.isShown && !canDirectByData) continue
+
+            if (cardView != null && cardView.isShown) {
+                visibleHandled = true
+            } else {
+                offscreenHandled = true
+                if (!offscreenModeLogged) {
+                    offscreenModeLogged = true
+                    recordEvent(
+                        activity,
+                        type = "INFO",
+                        message = "已进入后台/离屏模式：继续处理 Adapter 中已加载的岗位"
+                    )
+                }
+            }
 
             val jobKey = "${job.jobTitle}|${job.company}|${job.salary}"
             if (scannedJobKeys.contains(jobKey)) continue
@@ -844,8 +882,12 @@ object BossHookEngine {
                 continue
             }
 
-            val region = job.region.ifBlank { extractRegionFromView(cardView) }
-            val status = job.recruiterStatus.ifBlank { extractRecruiterStatusFromView(cardView) }
+            val region = job.region.ifBlank {
+                cardView?.let { extractRegionFromView(it) } ?: ""
+            }
+            val status = job.recruiterStatus.ifBlank {
+                cardView?.let { extractRecruiterStatusFromView(it) } ?: ""
+            }
             val company = job.company.ifBlank { "未知公司" }
 
             val hasDetailText = job.detailText.isNotBlank()
@@ -952,7 +994,7 @@ object BossHookEngine {
 
             // 没有详情关键词规则时，直接点卡片里的「沟通」，跳过详情页
             if (!hasDetailRules) {
-                val directButton = findDirectGreetButton(cardView)
+                val directButton = cardView?.let { findDirectGreetButton(it) }
                 if (directButton != null) {
                     currentStatusHint = "极速直投: ${job.jobTitle}"
                     if (performViewOrTouchClick(directButton)) {
@@ -976,6 +1018,18 @@ object BossHookEngine {
                         return true
                     }
                 }
+            }
+
+            // 离屏岗位没有可点击的 View，无法回退 UI，只能记录跳过
+            if (cardView == null) {
+                recordEvent(
+                    activity,
+                    type = "SKIP",
+                    message = "离屏岗位无法 UI 回退，已跳过：${job.jobTitle} ($company)",
+                    deltaScan = 1,
+                    deltaSkip = 1
+                )
+                continue
             }
 
             // 回退：打开详情页，走完整详情校验
@@ -1009,6 +1063,12 @@ object BossHookEngine {
         if (visibleHandled) {
             currentStatusHint = "极速模式：本屏 ${jobs.size} 个职位已处理，向下滑动..."
             applyScrollOutcome(ScrollHelper.scrollListDown(rootView))
+            return true
+        }
+        if (offscreenHandled) {
+            currentStatusHint = "已处理完已加载岗位，等待回到前台加载更多"
+            stepDelayOverride = 2500L
+            updateOverlay(activity, true)
             return true
         }
         return false
