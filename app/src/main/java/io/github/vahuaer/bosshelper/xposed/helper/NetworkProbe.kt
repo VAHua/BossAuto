@@ -4,23 +4,20 @@ import android.app.AndroidAppHelper
 import de.robv.android.xposed.XC_MethodHook
 import de.robv.android.xposed.XposedBridge
 import de.robv.android.xposed.XposedHelpers
+import java.util.Collections
 
 /**
  * L2 调研用网络探针。
  *
- * 为了适配不同 BOSS 版本（OkHttp 可能被 R8 混淆），同时 Hook 多个层：
- *   1. okhttp3.RealCall.execute / enqueue
- *   2. okhttp3.OkHttpClient.newCall
- *   3. okhttp3.internal.http.RealInterceptorChain.proceed
- *   4. okhttp3.Request$Builder.build
- *   5. java.net.URL.openConnection（兜底）
+ * 由于 BOSS 部分版本会混淆 OkHttp，这里不再只依赖 `okhttp3.*` 类名：
+ *   1. 已知类名 Hook（未混淆时最快）
+ *   2. 通过方法签名自动识别被混淆的网络类：
+ *      - execute() + enqueue() + request()  -> Call 类
+ *      - newCall(Request)                    -> Client 类
+ *      - proceed(...) + request()            -> InterceptorChain 类
+ *   3. URL.openConnection 兜底
  *
- * 开启后抓取：
- *   - URL 含 chat / greet / communicate / apply / deliver / send 等关键字的请求
- *   - 发往 zhipin / bosszhipin 域名的所有 POST 请求
- *
- * 抓取结果写入 Xposed 日志，同时同步到控制端日志（类型 NET / INFO）。
- * 默认关闭，仅用于定位内部沟通接口。
+ * 抓取范围：URL 含沟通关键字，或发往 zhipin 域名的 POST；自动过滤统计上报域名。
  */
 object NetworkProbe {
 
@@ -30,11 +27,20 @@ object NetworkProbe {
         "chat", "greet", "communicate", "apply", "deliver", "sendmsg", "send", "message"
     )
 
+    private val ANALYTICS_HOSTS = listOf(
+        "shumeng", "umeng", "daa/report", "bugly", "sentry", "firebase", "monitor", "analytics"
+    )
+
     private val installedHooks = mutableListOf<String>()
     private var installed = false
 
     private val recentLogs = HashMap<String, Long>()
     private var loggedCount = 0
+
+    private val loadedClasses: MutableSet<Class<*>> =
+        Collections.synchronizedSet(HashSet<Class<*>>())
+    private val inspectedClasses: MutableSet<Class<*>> =
+        Collections.synchronizedSet(HashSet<Class<*>>())
 
     @Volatile
     var enabled: Boolean = false
@@ -47,12 +53,19 @@ object NetworkProbe {
                 report(
                     "INFO",
                     if (installedHooks.isEmpty()) {
-                        "网络探针已开启，但未找到 OkHttp 类（可能被混淆或使用其他网络库）"
+                        "网络探针已开启：未找到已知 OkHttp 类，正在按方法签名扫描网络类..."
                     } else {
                         "网络探针已开启，已挂载：${installedHooks.joinToString()}"
                     }
                 )
                 report("INFO", "请在 BOSS 直聘内手动点击一次「立即沟通」，然后回到这里查看 [NET] 日志")
+                Thread {
+                    try {
+                        scanStoredClasses()
+                    } catch (t: Throwable) {
+                        report("INFO", "网络类扫描失败：${t.message}")
+                    }
+                }.start()
             }
         }
 
@@ -60,101 +73,162 @@ object NetworkProbe {
         if (installed) return
         installed = true
 
-        // OkHttp 3.x
-        val realCall = findClass(classLoader, "okhttp3.RealCall")
-        if (realCall != null) {
-            if (hookRealCall(realCall, "okhttp3.RealCall")) {
-                installedHooks.add("okhttp3.RealCall")
-            }
-        }
-        // OkHttp 4.x
-        val realCall4 = findClass(classLoader, "okhttp3.internal.connection.RealCall")
-        if (realCall4 != null) {
-            if (hookRealCall(realCall4, "okhttp3.internal.connection.RealCall")) {
-                installedHooks.add("okhttp3.internal.connection.RealCall")
-            }
-        }
-
-        val okHttpClient = findClass(classLoader, "okhttp3.OkHttpClient")
-        if (okHttpClient != null) {
+        // 记录所有加载过的类，供开启探针后按方法签名扫描
+        try {
             val hook = object : XC_MethodHook() {
-                override fun beforeHookedMethod(param: MethodHookParam) {
-                    if (!enabled) return
-                    try {
-                        logRequest(param.args.firstOrNull())
-                    } catch (t: Throwable) {
-                        logError(t)
-                    }
+                override fun afterHookedMethod(param: MethodHookParam) {
+                    val clazz = param.result as? Class<*> ?: return
+                    registerClass(clazz)
                 }
             }
-            if (hookAll(okHttpClient, "newCall", hook)) {
-                installedHooks.add("okhttp3.OkHttpClient.newCall")
-            }
+            XposedBridge.hookAllMethods(ClassLoader::class.java, "loadClass", hook)
+            installedHooks.add("ClassLoader.loadClass(签名扫描)")
+        } catch (t: Throwable) {
+            XposedBridge.log("$TAG class loader hook failed: ${t.message}")
         }
 
+        // 已知类名（未混淆时）
+        val realCall = findClass(classLoader, "okhttp3.RealCall")
+        if (realCall != null && hookRealCall(realCall, "okhttp3.RealCall")) {
+            installedHooks.add("okhttp3.RealCall")
+        }
+        val realCall4 = findClass(classLoader, "okhttp3.internal.connection.RealCall")
+        if (realCall4 != null && hookRealCall(realCall4, "okhttp3.internal.connection.RealCall")) {
+            installedHooks.add("okhttp3.internal.connection.RealCall")
+        }
+        val okHttpClient = findClass(classLoader, "okhttp3.OkHttpClient")
+        if (okHttpClient != null && hookAll(okHttpClient, "newCall", object : XC_MethodHook() {
+                override fun beforeHookedMethod(param: MethodHookParam) {
+                    if (!enabled) return
+                    logRequest(param.args.firstOrNull())
+                }
+            })
+        ) {
+            installedHooks.add("okhttp3.OkHttpClient.newCall")
+        }
         val chain = findClass(classLoader, "okhttp3.internal.http.RealInterceptorChain")
-        if (chain != null) {
-            val hook = object : XC_MethodHook() {
+        if (chain != null && hookAll(chain, "proceed", object : XC_MethodHook() {
                 override fun beforeHookedMethod(param: MethodHookParam) {
                     if (!enabled) return
                     try {
                         logRequest(XposedHelpers.callMethod(param.thisObject, "request"))
                     } catch (t: Throwable) {
-                        logError(t)
+                        // ignore
                     }
                 }
-            }
-            if (hookAll(chain, "proceed", hook)) {
-                installedHooks.add("RealInterceptorChain.proceed")
-            }
+            })
+        ) {
+            installedHooks.add("RealInterceptorChain.proceed")
         }
 
-        val requestBuilder = findClass(classLoader, "okhttp3.Request\$Builder")
-        if (requestBuilder != null) {
-            val hook = object : XC_MethodHook() {
-                override fun afterHookedMethod(param: MethodHookParam) {
-                    if (!enabled) return
-                    try {
-                        logRequest(param.result)
-                    } catch (t: Throwable) {
-                        logError(t)
-                    }
-                }
-            }
-            if (hookAll(requestBuilder, "build", hook)) {
-                installedHooks.add("Request.Builder.build")
-            }
-        }
-
+        // URLConnection 兜底（过滤统计域名）
         val urlClass = findClass(classLoader, "java.net.URL")
-        if (urlClass != null) {
-            val hook = object : XC_MethodHook() {
+        if (urlClass != null && hookAll(urlClass, "openConnection", object : XC_MethodHook() {
                 override fun afterHookedMethod(param: MethodHookParam) {
                     if (!enabled) return
                     try {
                         val url = param.thisObject?.toString() ?: return
+                        if (isAnalytics(url)) return
                         if (url.contains("zhipin", ignoreCase = true)) {
                             logUrlOnly(url)
                         }
                     } catch (t: Throwable) {
-                        logError(t)
+                        // ignore
                     }
                 }
-            }
-            if (hookAll(urlClass, "openConnection", hook)) {
-                installedHooks.add("java.net.URL.openConnection")
-            }
+            })
+        ) {
+            installedHooks.add("java.net.URL.openConnection")
         }
 
-        XposedBridge.log(
-            "$TAG class check: " +
-                "RealCall3=${findClass(classLoader, "okhttp3.RealCall") != null}, " +
-                "RealCall4=${findClass(classLoader, "okhttp3.internal.connection.RealCall") != null}, " +
-                "OkHttpClient=${findClass(classLoader, "okhttp3.OkHttpClient") != null}, " +
-                "Chain=${findClass(classLoader, "okhttp3.internal.http.RealInterceptorChain") != null}, " +
-                "RequestBuilder=${findClass(classLoader, "okhttp3.Request\$Builder") != null}"
-        )
         XposedBridge.log("$TAG install done, hooks=${installedHooks.joinToString()}")
+    }
+
+    private fun registerClass(clazz: Class<*>) {
+        val name = clazz.name
+        if (name.startsWith("java.") || name.startsWith("javax.") || name.startsWith("android.") ||
+            name.startsWith("kotlin.") || name.startsWith("androidx.") || name.startsWith("com.android.") ||
+            name.startsWith("dalvik.") || name.startsWith("libcore.")
+        ) {
+            return
+        }
+        if (loadedClasses.size > 30000) return
+        loadedClasses.add(clazz)
+        if (enabled) {
+            inspectClass(clazz)
+        }
+    }
+
+    private fun scanStoredClasses() {
+        val snapshot = synchronized(loadedClasses) { loadedClasses.toList() }
+        var hooked = 0
+        for (clazz in snapshot) {
+            if (inspectClass(clazz)) hooked++
+        }
+        report(
+            "INFO",
+            "网络类扫描完成：检查 ${snapshot.size} 个类，命中 $hooked 个网络调用类"
+        )
+    }
+
+    private fun inspectClass(clazz: Class<*>): Boolean {
+        if (!inspectedClasses.add(clazz)) return false
+        return try {
+            val methods = clazz.declaredMethods
+            if (methods.size > 400) return false
+            val names = methods.mapTo(HashSet()) { it.name }
+            var hooked = false
+
+            if ("execute" in names && "enqueue" in names && "request" in names) {
+                hookGenericRequest(clazz, "execute")
+                hookGenericRequest(clazz, "enqueue")
+                report("INFO", "探针命中 Call 类：${clazz.name}")
+                hooked = true
+            }
+            if ("newCall" in names) {
+                hookGenericClient(clazz)
+                report("INFO", "探针命中 Client 类：${clazz.name}")
+                hooked = true
+            }
+            if ("proceed" in names && "request" in names) {
+                hookGenericRequest(clazz, "proceed")
+                report("INFO", "探针命中 Chain 类：${clazz.name}")
+                hooked = true
+            }
+            hooked
+        } catch (t: Throwable) {
+            false
+        }
+    }
+
+    private fun hookGenericRequest(clazz: Class<*>, methodName: String) {
+        try {
+            XposedBridge.hookAllMethods(clazz, methodName, object : XC_MethodHook() {
+                override fun beforeHookedMethod(param: MethodHookParam) {
+                    if (!enabled) return
+                    try {
+                        logRequest(XposedHelpers.callMethod(param.thisObject, "request"))
+                    } catch (t: Throwable) {
+                        // ignore
+                    }
+                }
+            })
+        } catch (t: Throwable) {
+            // ignore
+        }
+    }
+
+    private fun hookGenericClient(clazz: Class<*>) {
+        try {
+            XposedBridge.hookAllMethods(clazz, "newCall", object : XC_MethodHook() {
+                override fun beforeHookedMethod(param: MethodHookParam) {
+                    if (!enabled) return
+                    logRequest(param.args.firstOrNull())
+                }
+            })
+        } catch (t: Throwable) {
+            // ignore
+        }
     }
 
     private fun hookRealCall(clazz: Class<*>, label: String): Boolean {
@@ -164,7 +238,7 @@ object NetworkProbe {
                 try {
                     logRequest(XposedHelpers.callMethod(param.thisObject, "request"))
                 } catch (t: Throwable) {
-                    logError(t)
+                    // ignore
                 }
             }
         }
@@ -191,20 +265,15 @@ object NetworkProbe {
     }
 
     private fun logRequest(request: Any?) {
-        if (request == null || !enabled) return
-        val url = XposedHelpers.callMethod(request, "url")?.toString() ?: return
-        if (url.isBlank()) return
+        val url = requestUrl(request) ?: return
+        if (isAnalytics(url)) return
 
-        val method = (XposedHelpers.callMethod(request, "method") as? String) ?: "?"
-        val host = try {
-            XposedHelpers.callMethod(
-                XposedHelpers.callMethod(request, "url"),
-                "host"
-            )?.toString() ?: ""
+        val method = try {
+            (XposedHelpers.callMethod(request, "method") as? String) ?: "?"
         } catch (t: Throwable) {
-            ""
+            "?"
         }
-
+        val host = parseHost(url)
         val lower = url.lowercase()
         val isKeyword = KEYWORDS.any { lower.contains(it) }
         val isZhipin = host.contains("zhipin", ignoreCase = true) ||
@@ -212,26 +281,63 @@ object NetworkProbe {
         val isPost = method.equals("POST", true)
 
         if (!(isKeyword || (isZhipin && isPost))) return
+        if (!allowLog("$method ${url.substringBefore('?')}")) return
 
-        val key = "$method ${url.substringBefore('?')}"
-        if (!allowLog(key)) return
-
-        val body = bodyToString(XposedHelpers.callMethod(request, "body"))
+        val body = bodyToString(
+            try {
+                XposedHelpers.callMethod(request, "body")
+            } catch (t: Throwable) {
+                null
+            }
+        )
         val line = "$method $url" + if (body.isNotEmpty()) " | $body" else ""
         report("NET", line.take(1500))
     }
 
+    private fun requestUrl(request: Any?): String? {
+        if (request == null) return null
+        try {
+            val url = XposedHelpers.callMethod(request, "url")
+            if (url != null) {
+                val text = url.toString()
+                if (text.startsWith("http")) return text
+            }
+        } catch (t: Throwable) {
+            // ignore
+        }
+        return try {
+            Regex("https?://[^\\s\"'<>]+").find(request.toString())?.value
+        } catch (t: Throwable) {
+            null
+        }
+    }
+
+    private fun parseHost(url: String): String {
+        return try {
+            val withoutScheme = url.substringAfter("://", url)
+            withoutScheme.substringBefore('/').substringBefore('?')
+        } catch (t: Throwable) {
+            ""
+        }
+    }
+
+    private fun isAnalytics(url: String): Boolean {
+        val lower = url.lowercase()
+        return ANALYTICS_HOSTS.any { lower.contains(it) }
+    }
+
     private fun logUrlOnly(url: String) {
+        if (isAnalytics(url)) return
         val key = "GET ${url.substringBefore('?')}"
         if (!allowLog(key)) return
         report("NET", "URL $url")
     }
 
     private fun allowLog(key: String): Boolean {
-        if (loggedCount >= 120) return false
+        if (loggedCount >= 150) return false
         val now = System.currentTimeMillis()
         val last = recentLogs[key] ?: 0L
-        if (now - last < 2500L) return false
+        if (now - last < 2000L) return false
         recentLogs[key] = now
         loggedCount++
         return true
@@ -258,10 +364,6 @@ object NetworkProbe {
         } catch (t: Throwable) {
             ""
         }
-    }
-
-    private fun logError(t: Throwable) {
-        XposedBridge.log("$TAG log error: ${t.message}")
     }
 
     private fun report(type: String, message: String) {

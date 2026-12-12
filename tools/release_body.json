@@ -1,3 +1,3 @@
 {
-  "body": "### 修复\n- 修复网络探针抓不到日志的问题\n  - 同时 Hook RealCall(3.x/4.x)、OkHttpClient.newCall、RealInterceptorChain.proceed、Request.Builder.build、URL.openConnection 多个层级\n  - 抓取范围放宽为「URL 含沟通关键字」或「发往 zhipin 域名的所有 POST 请求」\n  - 开启探针时立即输出安装结果与类检测结果，未找到 OkHttp 会明确提示\n  - 增加去重节流，避免刷屏\n- 极速模式、网络探针、自动返回开关改为即时保存，无需再点保存按钮\n\n### 使用\n- 开启探针后，在 BOSS 内手动点击一次「立即沟通」，然后回到控制端查看日志中的 [NET] 记录\n- 若提示「未找到 OkHttp 类」，说明该版本网络库被混淆或使用其他网络栈，需要按版本进一步适配"
+  "body": "### 修复\n- 修复被混淆 OkHttp 无法识别的问题\n  - 新增按方法签名自动识别网络类：execute/enqueue/request、newCall、proceed\n  - 记录所有已加载类，开启探针后后台扫描并 Hook 命中类\n  - 自动过滤 shumeng/umeng/bugly/sentry 等统计上报域名，减少噪音\n  - 命中类名与抓取结果写入控制端日志\n\n### 使用\n1. 安装后重启 BOSS 直聘\n2. 打开网络探针\n3. 等待日志出现「探针命中 Call/Client/Chain 类：...」\n4. 在 BOSS 内手动点一次「立即沟通」\n5. 回到控制端查看 [NET] 日志\n\n### 说明\n- 如果只看到 uni-shumeng 的统计上报，说明那只是埋点请求，真正的沟通接口还没被命中\n- 若扫描后仍无命中，需要提供 BOSS 版本号，改用 Cronet/自研网络栈适配"
 }
