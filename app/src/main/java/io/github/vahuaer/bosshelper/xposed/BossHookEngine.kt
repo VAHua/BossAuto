@@ -13,6 +13,7 @@ import de.robv.android.xposed.XC_MethodHook
 import de.robv.android.xposed.XposedBridge
 import de.robv.android.xposed.XposedHelpers
 import de.robv.android.xposed.callbacks.XC_LoadPackage
+import io.github.vahuaer.bosshelper.xposed.helper.AdapterDataExtractor
 import io.github.vahuaer.bosshelper.xposed.helper.AntiBanHelper
 import io.github.vahuaer.bosshelper.xposed.helper.InAppFloatingOverlay
 import io.github.vahuaer.bosshelper.xposed.helper.IpcClient
@@ -488,6 +489,11 @@ object BossHookEngine {
         rootView: View,
         config: JobFilterEngine.FilterConfig
     ) {
+        // 极速模式：直接从 Adapter 数据源读取职位，并尝试直接沟通
+        if (config.fastMode && tryFastMode(activity, rootView, config)) {
+            return
+        }
+
         val cards = extractJobCardsFromViewTree(rootView)
 
         if (cards.isEmpty()) {
@@ -590,6 +596,170 @@ object BossHookEngine {
         XposedBridge.log("BOSS Auto: Screen scanned ($scannedCount/${cards.size}), now scrolling down.")
 
         applyScrollOutcome(ScrollHelper.scrollListDown(rootView))
+    }
+
+    /**
+     * L1.5 极速模式：
+     * - 直接读取 Adapter 数据源，避免遍历 TextView
+     * - 没有配置「详情关键词」时，优先点击卡片内的「沟通」按钮，跳过详情页
+     * - 一次循环批量预筛当前屏所有职位
+     */
+    private fun tryFastMode(
+        activity: Activity,
+        rootView: View,
+        config: JobFilterEngine.FilterConfig
+    ): Boolean {
+        val recyclerView = ScrollHelper.findVerticalScrollableView(rootView) ?: return false
+        val jobs = AdapterDataExtractor.extract(recyclerView)
+        if (jobs.isEmpty()) return false
+
+        val hasDetailRules = config.detailIncludeKeywords.isNotEmpty() ||
+            config.detailExcludeKeywords.isNotEmpty()
+
+        var visibleHandled = false
+        for (job in jobs) {
+            val cardView = job.itemView ?: continue
+            if (!cardView.isShown) continue
+            visibleHandled = true
+
+            val jobKey = "${job.jobTitle}|${job.company}|${job.salary}"
+            if (scannedJobKeys.contains(jobKey)) continue
+            scannedJobKeys.add(jobKey)
+
+            if (deliveredJobKeys.contains(jobKey)) {
+                recordEvent(
+                    activity,
+                    type = "SKIP",
+                    message = "历史已投递去重跳过：${job.jobTitle} (${job.company})",
+                    deltaScan = 1,
+                    deltaSkip = 1
+                )
+                continue
+            }
+
+            val region = job.region.ifBlank { extractRegionFromView(cardView) }
+            val status = job.recruiterStatus.ifBlank { extractRecruiterStatusFromView(cardView) }
+            val company = job.company.ifBlank { "未知公司" }
+
+            val (passed, reason) = JobFilterEngine.checkListCard(
+                jobTitle = job.jobTitle,
+                companyName = company,
+                region = region,
+                salaryText = job.salary,
+                config = config,
+                recruiterStatus = status
+            )
+
+            if (!passed) {
+                currentStatusHint = "跳过: ${job.jobTitle}"
+                recordEvent(
+                    activity,
+                    type = "SKIP",
+                    message = "极速过滤跳过 [${job.jobTitle} | ${job.salary} | ${company} | " +
+                        "地区=${region.ifBlank { "未知" }} | 状态=${status.ifBlank { "未知" }}] -> $reason",
+                    deltaScan = 1,
+                    deltaSkip = 1
+                )
+                continue
+            }
+
+            // 没有详情关键词规则时，直接点卡片里的「沟通」，跳过详情页
+            if (!hasDetailRules) {
+                val directButton = findDirectGreetButton(cardView)
+                if (directButton != null) {
+                    currentStatusHint = "极速直投: ${job.jobTitle}"
+                    if (performViewOrTouchClick(directButton)) {
+                        deliveredJobKeys.add(jobKey)
+                        IpcClient.markDelivered(
+                            context = activity,
+                            jobKey = jobKey,
+                            jobTitle = job.jobTitle,
+                            companyName = company,
+                            salary = job.salary,
+                            region = region
+                        )
+                        recordEvent(
+                            activity,
+                            type = "SUCCESS",
+                            message = "极速直投成功：${job.jobTitle} | $company | ${job.salary} | $region",
+                            deltaMatch = 1,
+                            deltaSuccess = 1
+                        )
+                        pendingJob = null
+                        return true
+                    }
+                }
+            }
+
+            // 回退：打开详情页，走完整详情校验
+            currentStatusHint = "查看详情: ${job.jobTitle}"
+            recordEvent(
+                activity,
+                type = "INFO",
+                message = "极速初筛命中 [${job.jobTitle} | ${job.salary} | $company]，正在打开详情页...",
+                deltaScan = 1
+            )
+            pendingJob = PendingJobContext(
+                jobKey = jobKey,
+                jobTitle = job.jobTitle,
+                companyName = company,
+                salaryText = job.salary,
+                regionText = region,
+                recruiterStatus = status
+            )
+            if (performViewOrTouchClick(cardView)) {
+                return true
+            }
+            pendingJob = null
+            recordEvent(
+                activity,
+                type = "ERROR",
+                message = "点击职位卡片失败：${job.jobTitle}",
+                deltaFail = 1
+            )
+        }
+
+        if (visibleHandled) {
+            currentStatusHint = "极速模式：本屏 ${jobs.size} 个职位已处理，向下滑动..."
+            applyScrollOutcome(ScrollHelper.scrollListDown(rootView))
+            return true
+        }
+        return false
+    }
+
+    private fun extractRegionFromView(view: View): String {
+        val nodes = mutableListOf<TextNode>()
+        collectVisibleTextNodes(view, nodes)
+        return nodes.firstOrNull { isRegionLike(it.text.trim()) }
+            ?.text?.trim()
+            ?.let { extractRegionPart(it) } ?: ""
+    }
+
+    private fun extractRecruiterStatusFromView(view: View): String {
+        val nodes = mutableListOf<TextNode>()
+        collectVisibleTextNodes(view, nodes)
+        return extractRecruiterStatus(nodes)
+    }
+
+    /**
+     * 查找职位卡片内的「沟通」按钮，用于跳过详情页直接发起沟通。
+     */
+    private fun findDirectGreetButton(card: View): View? {
+        val nodes = mutableListOf<TextNode>()
+        collectVisibleTextNodes(card, nodes)
+        val node = nodes.firstOrNull { n ->
+            val t = n.text.trim()
+            t == "沟通" || t == "立即沟通" || t == "开聊" || t == "打招呼" || t == "聊一聊"
+        } ?: return null
+
+        var v: View? = node.view
+        var depth = 0
+        while (v != null && depth < 4) {
+            if (v.isClickable) return v
+            v = v.parent as? View
+            depth++
+        }
+        return node.view
     }
 
     /**

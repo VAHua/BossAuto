@@ -64,6 +64,9 @@ fun FilterConfigScreen() {
     var autoBackAfterGreet by remember {
         mutableStateOf(prefs.getBoolean(ConfigRepository.KEY_GREETING_BACK, true))
     }
+    var fastMode by remember {
+        mutableStateOf(prefs.getBoolean(ConfigRepository.KEY_FAST_MODE, true))
+    }
     var selectedStatuses by remember {
         mutableStateOf(
             ConfigRepository.splitKeywords(
@@ -89,6 +92,7 @@ fun FilterConfigScreen() {
             .putString(ConfigRepository.KEY_MIN_DELAY, minDelayMs)
             .putString(ConfigRepository.KEY_MAX_DELAY, maxDelayMs)
             .putString(ConfigRepository.KEY_RECRUITER_STATUS, selectedStatuses.joinToString(","))
+            .putBoolean(ConfigRepository.KEY_FAST_MODE, fastMode)
             .putBoolean(ConfigRepository.KEY_GREETING_BACK, autoBackAfterGreet)
             .apply()
     }
@@ -413,7 +417,29 @@ fun FilterConfigScreen() {
                     shape = RoundedCornerShape(14.dp)
                 )
             }
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "极速模式",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text(
+                        text = "Adapter 数据直读 + 直接点击沟通，跳过详情页；配置了详情关键词时会自动回退到详情校验",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = fastMode,
+                    onCheckedChange = { fastMode = it }
+                )
+            }
+
+            Spacer(modifier = Modifier.height(4.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically

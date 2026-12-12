@@ -48,7 +48,8 @@ object IpcClient {
                 maxDailyDeliveries = bundle.getString("max_daily", "150")?.trim()?.toIntOrNull() ?: 150,
                 minDelayMs = bundle.getString("min_delay_ms", "2500")?.trim()?.toLongOrNull() ?: 2500L,
                 maxDelayMs = bundle.getString("max_delay_ms", "5000")?.trim()?.toLongOrNull() ?: 5000L,
-                autoBackAfterGreet = bundle.getBoolean("auto_back_after_greet", true)
+                autoBackAfterGreet = bundle.getBoolean("auto_back_after_greet", true),
+                fastMode = bundle.getBoolean("fast_mode", true)
             )
 
             RemoteSnapshot(

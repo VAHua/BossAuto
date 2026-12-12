@@ -23,7 +23,8 @@ object JobFilterEngine {
         val maxDailyDeliveries: Int = 150,          // 每日最大投递数 (BOSS官方上限约150)
         val minDelayMs: Long = 2500L,               // 最小随机延迟
         val maxDelayMs: Long = 5000L,               // 最大随机延迟
-        val autoBackAfterGreet: Boolean = true      // 沟通后自动返回
+        val autoBackAfterGreet: Boolean = true,     // 沟通后自动返回
+        val fastMode: Boolean = true                // 极速模式：Adapter 数据直读 + 直接沟通
     )
 
     /**

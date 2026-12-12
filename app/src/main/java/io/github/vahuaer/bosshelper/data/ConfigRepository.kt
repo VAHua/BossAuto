@@ -23,6 +23,7 @@ object ConfigRepository {
     const val KEY_GREETING_BACK = "auto_back_after_greet"
     const val KEY_HOOK_LOADED = "hook_loaded"
     const val KEY_LAST_HEARTBEAT = "last_heartbeat"
+    const val KEY_FAST_MODE = "fast_mode"
 
     fun getPrefs(context: Context): SharedPreferences {
         return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
@@ -71,7 +72,8 @@ object ConfigRepository {
             maxDailyDeliveries = prefs.getString(KEY_MAX_DAILY, "150")?.trim()?.toIntOrNull() ?: 150,
             minDelayMs = prefs.getString(KEY_MIN_DELAY, "2500")?.trim()?.toLongOrNull() ?: 2500L,
             maxDelayMs = prefs.getString(KEY_MAX_DELAY, "5000")?.trim()?.toLongOrNull() ?: 5000L,
-            autoBackAfterGreet = prefs.getBoolean(KEY_GREETING_BACK, true)
+            autoBackAfterGreet = prefs.getBoolean(KEY_GREETING_BACK, true),
+            fastMode = prefs.getBoolean(KEY_FAST_MODE, true)
         )
     }
 
