@@ -40,6 +40,7 @@ object BossHookEngine {
         val companyName: String,
         val salaryText: String,
         val regionText: String,
+        val recruiterStatus: String = "",
         val enterTimestamp: Long = System.currentTimeMillis()
     )
 
@@ -380,6 +381,8 @@ object BossHookEngine {
         val companyName = currentPending?.companyName ?: extractDetailCompany(nodes)
         val salaryText = currentPending?.salaryText ?: extractSalaryText(nodes)
         val regionText = currentPending?.regionText ?: extractRegionText(nodes)
+        val recruiterStatus = currentPending?.recruiterStatus?.takeIf { it.isNotBlank() }
+            ?: extractRecruiterStatus(nodes)
         val jobKey = currentPending?.jobKey ?: "$jobTitle|$companyName|$salaryText"
 
         // 拼接详情页所有描述文字用于“岗位详情排除关键词”与“包含关键词”校验
@@ -409,7 +412,8 @@ object BossHookEngine {
             salaryText = salaryText,
             detailText = detailFullText,
             config = config,
-            checkDetail = true
+            checkDetail = true,
+            recruiterStatus = recruiterStatus
         )
 
         if (!passed) {
@@ -516,7 +520,8 @@ object BossHookEngine {
                 companyName = card.companyName,
                 region = card.regionText,
                 salaryText = card.salaryText,
-                config = config
+                config = config,
+                recruiterStatus = card.recruiterStatus
             )
 
             if (!cardPassed) {
@@ -524,7 +529,8 @@ object BossHookEngine {
                 recordEvent(
                     activity,
                     type = "SKIP",
-                    message = "列表过滤跳过 [${card.jobTitle} | ${card.salaryText} | ${card.companyName} | ${card.regionText}] -> $reason",
+                    message = "列表过滤跳过 [${card.jobTitle} | ${card.salaryText} | ${card.companyName} | " +
+                        "地区=${card.regionText.ifBlank { "未知" }} | 状态=${card.recruiterStatus.ifBlank { "未知" }}] -> $reason",
                     deltaScan = 1,
                     deltaSkip = 1
                 )
@@ -545,7 +551,8 @@ object BossHookEngine {
                 jobTitle = card.jobTitle,
                 companyName = card.companyName,
                 salaryText = card.salaryText,
-                regionText = card.regionText
+                regionText = card.regionText,
+                recruiterStatus = card.recruiterStatus
             )
 
             val clicked = performViewOrTouchClick(card.cardContainer)
@@ -593,7 +600,8 @@ object BossHookEngine {
         val jobTitle: String,
         val salaryText: String,
         val companyName: String,
-        val regionText: String
+        val regionText: String,
+        val recruiterStatus: String
     )
 
     data class TextNode(
@@ -637,38 +645,57 @@ object BossHookEngine {
             var regionCandidate = ""
 
             for (node in cardTexts) {
-                val t = node.text
+                val t = node.text.trim()
                 if (t == titleCandidate || t == salaryText) continue
 
-                // 识别公司名称特征
-                if (companyCandidate.isEmpty() && (
-                        t.contains("公司") || t.contains("科技") || t.contains("集团") ||
-                            t.contains("网络") || t.contains("信息") || t.contains("有限") ||
-                            t.contains("工作室") || t.contains("银行") || t.contains("智能") ||
-                            (node.rect.top > salaryNode.rect.bottom && t.length in 2..24 && !isTagText(t))
-                        )
-                ) {
-                    companyCandidate = t
+                // 招聘者信息（姓名·招聘者）不是公司也不是地区，直接跳过
+                if (isRecruiterText(t)) continue
+
+                // 先识别地区（例如 "北京·海淀区"、"成都·3-5年·本科"），
+                // 必须在标签判断之前，避免 "城市·经验·学历" 整行被当成标签丢弃
+                if (regionCandidate.isEmpty() && isRegionLike(t)) {
+                    regionCandidate = extractRegionPart(t)
                     continue
                 }
 
-                // 识别地区特征 (例如 "北京·海淀区"、"上海·浦东新区"、"杭州"、"深圳·南山区")
-                if (regionCandidate.isEmpty() && (
-                        t.contains("·") || t.endsWith("区") || t.endsWith("市") ||
-                            CITY_KEYWORDS.any { city -> t.contains(city) }
-                        )
-                ) {
-                    regionCandidate = t
+                // 经验/学历/融资/福利等标签文本跳过
+                if (isTagText(t)) continue
+
+                // 再识别公司名称特征
+                if (companyCandidate.isEmpty() && isCompanyLike(t)) {
+                    companyCandidate = t
                 }
             }
 
-            // 如果没有找到明确的地区，就把卡片内剩余文本拼接供地区模糊匹配
+            // 招聘者活跃状态（在线 / 今日活跃 / 3日内活跃...）
+            val recruiterStatus = extractRecruiterStatus(cardTexts)
+
+            // 地区兜底：只取具备城市/省份/区县特征的文本，绝不拼接招聘者信息
             if (regionCandidate.isEmpty()) {
-                regionCandidate = cardTexts.joinToString(" ") { it.text }
+                regionCandidate = cardTexts.firstOrNull { node ->
+                    val t = node.text.trim()
+                    t != titleCandidate && t != salaryText &&
+                        !isRecruiterText(t) && isRegionLike(t)
+                }?.text?.trim()?.let { extractRegionPart(it) } ?: ""
             }
+
+            // 公司兜底：取薪资下方第一行“不是地区/不是标签/不是招聘者”的文本
             if (companyCandidate.isEmpty()) {
-                companyCandidate = cardTexts.getOrNull(2)?.text ?: "未知公司"
+                companyCandidate = cardTexts.firstOrNull { node ->
+                    val t = node.text.trim()
+                    node.rect.top > salaryNode.rect.bottom &&
+                        t != regionCandidate &&
+                        t.length in 2..24 &&
+                        !isTagText(t) &&
+                        !isRecruiterText(t) &&
+                        !isRegionLike(t)
+                }?.text?.trim() ?: "未知公司"
             }
+
+            XposedBridge.log(
+                "BOSS Auto [Card] 岗位=$titleCandidate | 公司=$companyCandidate | " +
+                    "地区=$regionCandidate | 薪资=$salaryText | 招聘者状态=$recruiterStatus"
+            )
 
             result.add(
                 JobCardInfo(
@@ -676,7 +703,8 @@ object BossHookEngine {
                     jobTitle = titleCandidate,
                     salaryText = salaryText,
                     companyName = companyCandidate,
-                    regionText = regionCandidate
+                    regionText = regionCandidate,
+                    recruiterStatus = recruiterStatus
                 )
             )
         }
@@ -687,13 +715,130 @@ object BossHookEngine {
     private val CITY_KEYWORDS = listOf(
         "北京", "上海", "广州", "深圳", "杭州", "成都", "武汉", "南京",
         "西安", "苏州", "天津", "重庆", "长沙", "郑州", "东莞", "青岛",
-        "合肥", "佛山", "宁波", "无锡", "厦门", "福州", "济南", "大连", "全国"
+        "合肥", "佛山", "宁波", "无锡", "厦门", "福州", "济南", "大连", "全国",
+        // 补充常见地级市，避免漏识别
+        "珠海", "中山", "惠州", "汕头", "江门", "肇庆", "湛江", "茂名",
+        "温州", "嘉兴", "绍兴", "金华", "台州", "泉州", "漳州", "南昌",
+        "赣州", "太原", "石家庄", "唐山", "保定", "廊坊", "沈阳", "长春",
+        "哈尔滨", "昆明", "贵阳", "南宁", "海口", "兰州", "乌鲁木齐",
+        "呼和浩特", "银川", "西宁", "拉萨", "绵阳", "德阳", "宜宾", "南充"
     )
 
+    private val PROVINCE_KEYWORDS = listOf(
+        "北京", "天津", "上海", "重庆", "河北", "山西", "内蒙古", "辽宁", "吉林",
+        "黑龙江", "江苏", "浙江", "安徽", "福建", "江西", "山东", "河南", "湖北",
+        "湖南", "广东", "广西", "海南", "四川", "贵州", "云南", "西藏", "陕西",
+        "甘肃", "青海", "宁夏", "新疆", "香港", "澳门", "台湾"
+    )
+
+    private val COMPANY_KEYWORDS = listOf(
+        "公司", "科技", "集团", "有限", "网络", "信息", "技术", "工作室",
+        "银行", "智能", "软件", "传媒", "文化", "教育", "医疗", "电子",
+        "咨询", "服务", "实业", "投资", "控股", "数据", "互联网", "通信",
+        "半导体", "医药", "生物", "能源", "物流", "地产", "证券", "保险"
+    )
+
+    private val RECRUITER_STATUS_KEYWORDS = listOf(
+        "半年前活跃", "3月内活跃", "2月内活跃", "1月内活跃", "2周内活跃",
+        "本周活跃", "3日内活跃", "今日活跃", "昨日活跃", "刚刚活跃", "在线", "离线"
+    )
+
+    /**
+     * 招聘者信息行：例如 “崔雨萌 · 招聘者”“王先生 · HR”“李女士 · 人事”
+     * 这类文本既不是公司也不是地区。
+     */
+    private fun isRecruiterText(text: String): Boolean {
+        val t = text.trim()
+        if (t.isEmpty()) return false
+        if (t.contains("招聘者") || t.contains("招聘官") || t.contains("招聘中")) return true
+        if (t.contains("HR", ignoreCase = true) || t.contains("人事")) return true
+        if (t.contains("先生") || t.contains("女士") || t.contains("小姐")) return true
+        // “姓名 · 招聘者” 这类组合
+        if (t.contains("·") && (t.contains("招聘") || t.contains("HR", ignoreCase = true))) return true
+        return false
+    }
+
+    private fun isCompanyLike(text: String): Boolean {
+        val t = text.trim()
+        if (t.length < 2 || t.length > 30) return false
+        if (isRecruiterText(t) || isTagText(t)) return false
+        return COMPANY_KEYWORDS.any { t.contains(it) }
+    }
+
     private fun isTagText(t: String): Boolean {
-        return t.contains("本科") || t.contains("大专") || t.contains("硕士") ||
-            t.contains("经验") || t.contains("年") || t.contains("人") ||
-            t.contains("融资") || t.contains("已上市") || t.contains("不需要融资")
+        val tags = listOf(
+            "本科", "大专", "硕士", "博士", "学历", "经验", "应届", "在校",
+            "融资", "已上市", "不需要融资", "天使轮", "A轮", "B轮", "C轮", "D轮",
+            "五险一金", "六险一金", "年终奖", "双休", "弹性工作", "弹性", "团建",
+            "餐补", "房补", "交通补助", "股票期权", "零食", "下午茶", "节日福利",
+            "定期体检", "加班补助", "绩效奖金", "带薪年假", "补充医疗", "免费班车",
+            "包吃", "包住", "14薪", "13薪", "15薪", "16薪"
+        )
+        if (tags.any { t.contains(it) }) return true
+        // “3-5年”“100-499人” 这类标签
+        if (t.contains("年") && (t.contains("-") || t.endsWith("年"))) return true
+        if (t.contains("人") && (t.contains("-") || t.endsWith("人"))) return true
+        return false
+    }
+
+    private fun isRegionLike(text: String): Boolean {
+        val t = text.trim()
+        if (t.isEmpty() || t.length > 40) return false
+        if (isRecruiterText(t)) return false
+        // 公司名即使含城市名也不算地区
+        if (COMPANY_KEYWORDS.any { t.contains(it) }) return false
+
+        val hasRegionWord = CITY_KEYWORDS.any { t.contains(it) } ||
+            PROVINCE_KEYWORDS.any { t.contains(it) } ||
+            Regex("[\\u4e00-\\u9fa5]{2,10}(区|县|市|镇)").containsMatchIn(t)
+        if (!hasRegionWord) return false
+
+        // 纯标签（如 "3-5年"）不算地区；"成都·3-5年·本科" 这种组合行算地区
+        if (isTagText(t) && !t.contains("·")) return false
+        if (t.length > 22 && !t.contains("·")) return false
+        return true
+    }
+
+    /**
+     * 从 "上海·浦东新区·3-5年" 这类文本中提取真正的地区部分，
+     * 得到 "上海·浦东新区" 或 "成都"。
+     */
+    private fun extractRegionPart(text: String): String {
+        val t = text.trim()
+        val parts = t.split("·", "•").map { it.trim() }.filter { it.isNotEmpty() }
+        if (parts.isEmpty()) return t
+        val first = parts[0]
+        val second = parts.getOrNull(1)
+        return if (second != null &&
+            Regex("[\\u4e00-\\u9fa5]{2,10}(区|县|市|镇)").matches(second)
+        ) {
+            "$first·$second"
+        } else {
+            first
+        }
+    }
+
+    private fun extractRecruiterStatus(nodes: List<TextNode>): String {
+        // 1. 优先在招聘者信息行里找状态，例如 “崔雨萌 · 招聘者 · 今日活跃”
+        for (node in nodes) {
+            val t = node.text.trim()
+            if (!isRecruiterText(t)) continue
+            matchRecruiterStatus(t)?.let { return it }
+        }
+        // 2. 状态单独成行，例如 “今日活跃”
+        for (node in nodes) {
+            val t = node.text.trim()
+            if (t.length > 10) continue
+            val status = matchRecruiterStatus(t) ?: continue
+            val normalized = t.replace(" ", "").replace("·", "").replace("•", "")
+            if (normalized == status) return status
+        }
+        return ""
+    }
+
+    private fun matchRecruiterStatus(text: String): String? {
+        val normalized = text.replace(" ", "").replace("·", "").replace("•", "")
+        return RECRUITER_STATUS_KEYWORDS.firstOrNull { normalized.contains(it) }
     }
 
     /**
@@ -823,7 +968,7 @@ object BossHookEngine {
     private fun extractRegionText(nodes: List<TextNode>): String {
         return nodes.firstOrNull { node ->
             CITY_KEYWORDS.any { city -> node.text.contains(city) }
-        }?.text ?: ""
+        }?.text?.trim()?.let { extractRegionPart(it) } ?: ""
     }
 
     // ==================== 模拟点击、返回 ====================

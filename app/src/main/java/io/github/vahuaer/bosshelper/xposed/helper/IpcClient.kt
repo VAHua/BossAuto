@@ -44,6 +44,7 @@ object IpcClient {
                 minSalary = bundle.getString("min_salary", "")?.trim()?.toIntOrNull(),
                 maxSalary = bundle.getString("max_salary", "")?.trim()?.toIntOrNull(),
                 blackCompanies = blackCompanies,
+                recruiterStatuses = ConfigRepository.splitKeywords(bundle.getString("recruiter_status", "")),
                 maxDailyDeliveries = bundle.getString("max_daily", "150")?.trim()?.toIntOrNull() ?: 150,
                 minDelayMs = bundle.getString("min_delay_ms", "2500")?.trim()?.toLongOrNull() ?: 2500L,
                 maxDelayMs = bundle.getString("max_delay_ms", "5000")?.trim()?.toLongOrNull() ?: 5000L,

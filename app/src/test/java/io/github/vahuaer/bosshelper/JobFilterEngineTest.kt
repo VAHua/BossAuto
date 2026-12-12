@@ -106,6 +106,54 @@ class JobFilterEngineTest {
     }
 
     @Test
+    fun `recruiter text is never treated as region`() {
+        val config = baseConfig(regions = listOf("成都"))
+        val (passed, _) = JobFilterEngine.shouldApply(
+            jobTitle = "UI自动化测试工程师",
+            companyName = "美钛技术服务",
+            region = "崔雨萌 · 招聘者",
+            salaryText = "1.5-2.2万元",
+            detailText = "",
+            config = config,
+            checkDetail = false
+        )
+        assertTrue(passed)
+    }
+
+    @Test
+    fun `recruiter status filter works`() {
+        val config = baseConfig(regions = listOf("四川")).copy(
+            recruiterStatuses = listOf("在线", "今日活跃")
+        )
+
+        assertTrue(
+            JobFilterEngine.shouldApply(
+                "Android", "公司", "成都·武侯区", "15-25K", "", config,
+                checkDetail = false, recruiterStatus = "今日活跃"
+            ).first
+        )
+        assertTrue(
+            JobFilterEngine.shouldApply(
+                "Android", "公司", "成都·武侯区", "15-25K", "", config,
+                checkDetail = false, recruiterStatus = "在线"
+            ).first
+        )
+        assertFalse(
+            JobFilterEngine.shouldApply(
+                "Android", "公司", "成都·武侯区", "15-25K", "", config,
+                checkDetail = false, recruiterStatus = "半年前活跃"
+            ).first
+        )
+        // 未识别到状态时默认放行
+        assertTrue(
+            JobFilterEngine.shouldApply(
+                "Android", "公司", "成都·武侯区", "15-25K", "", config,
+                checkDetail = false, recruiterStatus = ""
+            ).first
+        )
+    }
+
+    @Test
     fun `salary bounds are single sided when left blank`() {
         val onlyMin = baseConfig(minSalary = 20)
         assertFalse(

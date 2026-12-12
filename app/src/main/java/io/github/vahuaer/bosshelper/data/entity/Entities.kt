@@ -50,5 +50,6 @@ data class ConfigProfileEntity(
     val maxSalary: String,
     val maxDaily: String,
     val minDelayMs: String,
-    val maxDelayMs: String
+    val maxDelayMs: String,
+    val recruiterStatuses: String = ""
 )

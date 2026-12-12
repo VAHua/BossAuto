@@ -17,6 +17,7 @@ object ConfigRepository {
     const val KEY_MIN_SALARY = "min_salary"
     const val KEY_MAX_SALARY = "max_salary"
     const val KEY_MAX_DAILY = "max_daily"
+    const val KEY_RECRUITER_STATUS = "recruiter_status"
     const val KEY_MIN_DELAY = "min_delay_ms"
     const val KEY_MAX_DELAY = "max_delay_ms"
     const val KEY_GREETING_BACK = "auto_back_after_greet"
@@ -50,6 +51,7 @@ object ConfigRepository {
             minSalary = prefs.getString(KEY_MIN_SALARY, "")?.trim()?.toIntOrNull(),
             maxSalary = prefs.getString(KEY_MAX_SALARY, "")?.trim()?.toIntOrNull(),
             blackCompanies = blackCompanies,
+            recruiterStatuses = splitKeywords(prefs.getString(KEY_RECRUITER_STATUS, "") ?: ""),
             maxDailyDeliveries = prefs.getString(KEY_MAX_DAILY, "150")?.trim()?.toIntOrNull() ?: 150,
             minDelayMs = prefs.getString(KEY_MIN_DELAY, "2500")?.trim()?.toLongOrNull() ?: 2500L,
             maxDelayMs = prefs.getString(KEY_MAX_DELAY, "5000")?.trim()?.toLongOrNull() ?: 5000L,

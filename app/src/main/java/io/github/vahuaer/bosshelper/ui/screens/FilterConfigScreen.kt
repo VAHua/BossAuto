@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import io.github.vahuaer.bosshelper.BossApplication
 import io.github.vahuaer.bosshelper.data.ConfigRepository
 import io.github.vahuaer.bosshelper.data.entity.ConfigProfileEntity
+import io.github.vahuaer.bosshelper.xposed.helper.JobFilterEngine
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -63,6 +64,14 @@ fun FilterConfigScreen() {
     var autoBackAfterGreet by remember {
         mutableStateOf(prefs.getBoolean(ConfigRepository.KEY_GREETING_BACK, true))
     }
+    var selectedStatuses by remember {
+        mutableStateOf(
+            ConfigRepository.splitKeywords(
+                prefs.getString(ConfigRepository.KEY_RECRUITER_STATUS, "") ?: ""
+            ).toSet()
+        )
+    }
+    var statusExpanded by remember { mutableStateOf(false) }
 
     var newProfileName by remember { mutableStateOf("") }
     var showProfileDialog by remember { mutableStateOf(false) }
@@ -79,6 +88,7 @@ fun FilterConfigScreen() {
             .putString(ConfigRepository.KEY_MAX_DAILY, maxDaily)
             .putString(ConfigRepository.KEY_MIN_DELAY, minDelayMs)
             .putString(ConfigRepository.KEY_MAX_DELAY, maxDelayMs)
+            .putString(ConfigRepository.KEY_RECRUITER_STATUS, selectedStatuses.joinToString(","))
             .putBoolean(ConfigRepository.KEY_GREETING_BACK, autoBackAfterGreet)
             .apply()
     }
@@ -116,7 +126,8 @@ fun FilterConfigScreen() {
                                         maxSalary = maxSalary,
                                         maxDaily = maxDaily,
                                         minDelayMs = minDelayMs,
-                                        maxDelayMs = maxDelayMs
+                                        maxDelayMs = maxDelayMs,
+                                        recruiterStatuses = selectedStatuses.joinToString(",")
                                     )
                                 )
                             }
@@ -189,6 +200,9 @@ fun FilterConfigScreen() {
                             maxDaily = profile.maxDaily
                             minDelayMs = profile.minDelayMs
                             maxDelayMs = profile.maxDelayMs
+                            selectedStatuses = ConfigRepository
+                                .splitKeywords(profile.recruiterStatuses)
+                                .toSet()
                             persistCurrentConfig()
                             Toast.makeText(context, "已切换方案：${profile.profileName}", Toast.LENGTH_SHORT).show()
                         },
@@ -246,9 +260,80 @@ fun FilterConfigScreen() {
             )
         }
 
-        // ---------- 3. 地区与薪酬 ----------
+        // ---------- 3. 招聘者状态 ----------
         SectionCard(
             number = "3",
+            title = "招聘者活跃状态",
+            subtitle = "只投递给近期活跃的招聘者，未识别到状态时默认放行"
+        ) {
+            ExposedDropdownMenuBox(
+                expanded = statusExpanded,
+                onExpandedChange = { statusExpanded = !statusExpanded }
+            ) {
+                OutlinedTextField(
+                    value = if (selectedStatuses.isEmpty()) {
+                        "不限（全部状态）"
+                    } else {
+                        selectedStatuses.joinToString("、")
+                    },
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("招聘者状态（多选）") },
+                    trailingIcon = {
+                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = statusExpanded)
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .menuAnchor(),
+                    shape = RoundedCornerShape(14.dp)
+                )
+                ExposedDropdownMenu(
+                    expanded = statusExpanded,
+                    onDismissRequest = { statusExpanded = false },
+                    modifier = Modifier.heightIn(max = 360.dp)
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("不限（全部状态）") },
+                        onClick = {
+                            selectedStatuses = emptySet()
+                            statusExpanded = false
+                        }
+                    )
+                    HorizontalDivider()
+                    JobFilterEngine.RECRUITER_STATUS_OPTIONS.forEach { status ->
+                        DropdownMenuItem(
+                            text = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Checkbox(
+                                        checked = selectedStatuses.contains(status),
+                                        onCheckedChange = null
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(status)
+                                }
+                            },
+                            onClick = {
+                                selectedStatuses = if (selectedStatuses.contains(status)) {
+                                    selectedStatuses - status
+                                } else {
+                                    selectedStatuses + status
+                                }
+                            }
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = "支持：在线、刚刚活跃、今日活跃、昨日活跃、3日内活跃、本周活跃、2周内活跃、1月内活跃等；可多选",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        // ---------- 4. 地区与薪酬 ----------
+        SectionCard(
+            number = "4",
             title = "地区与薪酬",
             subtitle = "输入省份会自动匹配下辖城市，例如“四川”可匹配“成都”"
         ) {
@@ -294,9 +379,9 @@ fun FilterConfigScreen() {
             )
         }
 
-        // ---------- 4. 安全与节奏 ----------
+        // ---------- 5. 安全与节奏 ----------
         SectionCard(
-            number = "4",
+            number = "5",
             title = "安全与节奏",
             subtitle = "控制操作频率与每日上限，降低账号被风控的概率"
         ) {

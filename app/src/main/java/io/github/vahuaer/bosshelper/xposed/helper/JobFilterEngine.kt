@@ -2,6 +2,14 @@ package io.github.vahuaer.bosshelper.xposed.helper
 
 object JobFilterEngine {
 
+    /** BOSS 直聘招聘者活跃状态选项（与官方列表保持一致） */
+    val RECRUITER_STATUS_OPTIONS = listOf(
+        "在线", "刚刚活跃", "今日活跃", "昨日活跃",
+        "3日内活跃", "本周活跃", "2周内活跃",
+        "1月内活跃", "2月内活跃", "3月内活跃",
+        "半年前活跃", "离线"
+    )
+
     data class FilterConfig(
         val includeKeywords: List<String>,          // 1. 岗位名称包含词
         val excludeKeywords: List<String>,          // 2. 岗位名称排除词
@@ -11,6 +19,7 @@ object JobFilterEngine {
         val minSalary: Int?,                        // 5. 薪酬下限 (K)
         val maxSalary: Int?,                        // 5. 薪酬上限 (K)
         val blackCompanies: List<String>,           // 公司黑名单
+        val recruiterStatuses: List<String> = emptyList(), // 招聘者活跃状态过滤（空=不限）
         val maxDailyDeliveries: Int = 150,          // 每日最大投递数 (BOSS官方上限约150)
         val minDelayMs: Long = 2500L,               // 最小随机延迟
         val maxDelayMs: Long = 5000L,               // 最大随机延迟
@@ -25,7 +34,8 @@ object JobFilterEngine {
         companyName: String,
         region: String,
         salaryText: String,
-        config: FilterConfig
+        config: FilterConfig,
+        recruiterStatus: String = ""
     ): Pair<Boolean, String> {
         return shouldApply(
             jobTitle = jobTitle,
@@ -33,6 +43,7 @@ object JobFilterEngine {
             region = region,
             salaryText = salaryText,
             detailText = "",
+            recruiterStatus = recruiterStatus,
             config = config,
             checkDetail = false
         )
@@ -48,8 +59,10 @@ object JobFilterEngine {
         salaryText: String,
         detailText: String,
         config: FilterConfig,
-        checkDetail: Boolean = true
+        checkDetail: Boolean = true,
+        recruiterStatus: String = ""
     ): Pair<Boolean, String> {
+        val safeRegion = sanitizeRegion(region)
         // 1. 公司黑名单检查
         if (companyName.isNotBlank()) {
             val hitBlack = config.blackCompanies.firstOrNull {
@@ -81,10 +94,22 @@ object JobFilterEngine {
         }
 
         // 4. 地区匹配检查（支持“输入省份 -> 匹配其下辖城市”，如输入“四川”可匹配“成都”）
-        if (config.targetRegions.isNotEmpty() && region.isNotBlank()) {
-            val hitRegion = config.targetRegions.any { matchesRegion(it, region) }
+        if (config.targetRegions.isNotEmpty() && safeRegion.isNotBlank()) {
+            val hitRegion = config.targetRegions.any { matchesRegion(it, safeRegion) }
             if (!hitRegion) {
-                return false to "地区不匹配($region)"
+                return false to "地区不匹配($safeRegion)"
+            }
+        }
+
+        // 4.5 招聘者活跃状态过滤（未识别到状态时默认放行，避免误杀）
+        if (config.recruiterStatuses.isNotEmpty() && recruiterStatus.isNotBlank()) {
+            val normalizedStatus = recruiterStatus.replace(" ", "").replace("·", "")
+            val hitStatus = config.recruiterStatuses.any { selected ->
+                val s = selected.trim().replace(" ", "")
+                s.isNotEmpty() && (normalizedStatus.contains(s) || s.contains(normalizedStatus))
+            }
+            if (!hitStatus) {
+                return false to "招聘者状态不符($recruiterStatus)"
             }
         }
 
@@ -162,6 +187,22 @@ object JobFilterEngine {
             return cities.any { city -> job.contains(city, ignoreCase = true) }
         }
         return false
+    }
+
+    /**
+     * 清洗地区文本：招聘者信息（姓名 · 招聘者）不是地区，必须剔除，
+     * 否则会出现“地区不匹配(崔雨萌 · 招聘者)”导致所有岗位被跳过。
+     */
+    private fun sanitizeRegion(raw: String): String {
+        if (raw.isBlank()) return ""
+        val r = raw.trim()
+        if (r.contains("招聘者") || r.contains("招聘官") || r.contains("BOSS") ||
+            r.contains("HR", ignoreCase = true) || r.contains("人事") ||
+            r.contains("先生") || r.contains("女士") || r.contains("小姐")
+        ) {
+            return ""
+        }
+        return r
     }
 
     private fun normalizeProvince(raw: String): String {

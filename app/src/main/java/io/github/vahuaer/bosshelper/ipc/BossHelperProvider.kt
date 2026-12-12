@@ -64,6 +64,7 @@ class BossHelperProvider : ContentProvider() {
                 reply.putString("min_salary", prefs.getString(ConfigRepository.KEY_MIN_SALARY, "") ?: "")
                 reply.putString("max_salary", prefs.getString(ConfigRepository.KEY_MAX_SALARY, "") ?: "")
                 reply.putString("max_daily", prefs.getString(ConfigRepository.KEY_MAX_DAILY, "150") ?: "150")
+                reply.putString("recruiter_status", prefs.getString(ConfigRepository.KEY_RECRUITER_STATUS, "") ?: "")
                 reply.putString("min_delay_ms", prefs.getString(ConfigRepository.KEY_MIN_DELAY, "2500") ?: "2500")
                 reply.putString("max_delay_ms", prefs.getString(ConfigRepository.KEY_MAX_DELAY, "5000") ?: "5000")
                 reply.putBoolean("auto_back_after_greet", prefs.getBoolean(ConfigRepository.KEY_GREETING_BACK, true))
