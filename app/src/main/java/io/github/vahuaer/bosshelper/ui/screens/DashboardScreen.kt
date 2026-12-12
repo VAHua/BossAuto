@@ -78,6 +78,17 @@ fun DashboardScreen(
         }
     }
 
+    // 悬浮窗或其他入口修改运行状态后，控制端开关实时同步
+    LaunchedEffect(Unit) {
+        while (true) {
+            val enabled = ConfigRepository.isAutoEnabled(context)
+            if (enabled != isAutoEnabled) {
+                isAutoEnabled = enabled
+            }
+            delay(1000)
+        }
+    }
+
     val maxDailyLimit = remember {
         prefs.getString(ConfigRepository.KEY_MAX_DAILY, "150")?.toIntOrNull() ?: 150
     }

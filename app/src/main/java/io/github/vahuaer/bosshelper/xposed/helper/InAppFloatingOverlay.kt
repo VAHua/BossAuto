@@ -24,16 +24,22 @@ object InAppFloatingOverlay {
 
     private data class OverlayViews(
         val root: LinearLayout,
+        val headerRow: LinearLayout,
         val statusDot: View,
         val statusText: TextView,
         val statsText: TextView,
         val subText: TextView,
-        val actionBtn: TextView
+        val actionBtn: TextView,
+        val minimizeBtn: TextView,
+        val compactView: TextView
     )
 
     private val attachedOverlays = WeakHashMap<Activity, OverlayViews>()
     private var lastTranslationX = 0f
     private var lastTranslationY = 0f
+
+    // 最小化状态跨 Activity 保持
+    private var minimized = false
 
     fun attachOrUpdate(
         activity: Activity,
@@ -122,8 +128,17 @@ object InAppFloatingOverlay {
             setTypeface(typeface, Typeface.BOLD)
         }
 
+        val minimizeBtn = TextView(activity).apply {
+            text = "—"
+            gravity = Gravity.CENTER
+            setTextColor(Color.parseColor("#99E0E3E3"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            setPadding(dp(activity, 8f), 0, 0, 0)
+        }
+
         headerRow.addView(statusDot)
         headerRow.addView(statusText)
+        headerRow.addView(minimizeBtn)
 
         val statsText = TextView(activity).apply {
             text = "扫描 0 | 投递 0 | 跳过 0"
@@ -147,10 +162,46 @@ object InAppFloatingOverlay {
             setPadding(dp(activity, 12f), dp(activity, 6f), dp(activity, 12f), dp(activity, 6f))
         }
 
+        val compactView = TextView(activity).apply {
+            text = "B"
+            gravity = Gravity.CENTER
+            setTextColor(Color.parseColor("#003737"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            setTypeface(typeface, Typeface.BOLD)
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(dp(activity, 44f), dp(activity, 44f))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.parseColor("#4CDADA"))
+            }
+        }
+
         root.addView(headerRow)
         root.addView(statsText)
         root.addView(subText)
         root.addView(actionBtn)
+        root.addView(compactView)
+
+        val views = OverlayViews(
+            root = root,
+            headerRow = headerRow,
+            statusDot = statusDot,
+            statusText = statusText,
+            statsText = statsText,
+            subText = subText,
+            actionBtn = actionBtn,
+            minimizeBtn = minimizeBtn,
+            compactView = compactView
+        )
+        minimizeBtn.setOnClickListener {
+            minimized = true
+            applyMinimizedState(activity, views)
+        }
+        compactView.setOnClickListener {
+            minimized = false
+            applyMinimizedState(activity, views)
+        }
+        applyMinimizedState(activity, views)
 
         // 支持手指拖拽悬浮窗
         var downRawX = 0f
@@ -185,7 +236,20 @@ object InAppFloatingOverlay {
             }
         }
 
-        return OverlayViews(root, statusDot, statusText, statsText, subText, actionBtn)
+        return views
+    }
+
+    private fun applyMinimizedState(activity: Activity, views: OverlayViews) {
+        val contentVisibility = if (minimized) View.GONE else View.VISIBLE
+        views.headerRow.visibility = contentVisibility
+        views.statsText.visibility = contentVisibility
+        views.subText.visibility = contentVisibility
+        views.actionBtn.visibility = contentVisibility
+        views.compactView.visibility = if (minimized) View.VISIBLE else View.GONE
+
+        val horizontal = if (minimized) dp(activity, 6f) else dp(activity, 14f)
+        val vertical = if (minimized) dp(activity, 6f) else dp(activity, 12f)
+        views.root.setPadding(horizontal, vertical, horizontal, vertical)
     }
 
     private fun updateUI(
@@ -219,6 +283,19 @@ object InAppFloatingOverlay {
         views.actionBtn.setOnClickListener {
             onToggleRunning(!isRunning)
         }
+
+        // 最小化气泡颜色跟随运行状态
+        views.compactView.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(
+                if (isRunning) Color.parseColor("#4CDADA") else Color.parseColor("#FFB4AB")
+            )
+        }
+        views.compactView.setTextColor(
+            if (isRunning) Color.parseColor("#003737") else Color.parseColor("#690005")
+        )
+
+        applyMinimizedState(activity, views)
     }
 
     private fun dp(activity: Activity, value: Float): Int {

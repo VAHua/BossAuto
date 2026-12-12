@@ -28,8 +28,11 @@ jadx_work/
 *.dex
 dex*_dump.txt
 
-# 本地调试截图
+# 本地调试截图/UI dump
 screen*.png
 screen_small.jpg
 sc*.png
+sc*.jpg
 sc*_small.jpg
+overlay_crop.jpg
+ui*.xml
