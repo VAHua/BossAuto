@@ -22,8 +22,12 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      # GitHub 托管 runner 已预装 Android SDK（ANDROID_HOME 已配置），
+      # 不再使用 android-actions/setup-android，避免其 sdkmanager tools 在新镜像上失败。
+      - name: Verify Android SDK
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ls "$ANDROID_HOME/platforms" || true
 
       - name: Grant execute permission
         run: chmod +x gradlew
