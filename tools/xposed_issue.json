@@ -1,0 +1,4 @@
+{
+  "title": "[submission] io.github.vahuaer.bosshelper",
+  "body": "### 模块信息\n\n- 模块名称：BOSS Auto\n- 包名：`io.github.vahuaer.bosshelper`\n- 源码仓库：https://github.com/VAHua/BossAuto\n- Release：https://github.com/VAHua/BossAuto/releases/tag/3-1.2.0\n- 作用域：`com.hpbr.bosszhipin`（BOSS直聘）\n\n### 功能简介\n\nBOSS直聘全自动投递助手：岗位包含词/排除词、详情关键词、地区与薪酬区间过滤，公司黑名单与历史去重，实时日志与仪表盘，BOSS 内 Material 3 悬浮控制窗，随机延迟防风控与每日上限自动停机。\n\n### 说明\n\n控制端使用 Jetpack Compose + Material 3，Hook 端基于 Xposed API，已发布签名 APK。"
+}
