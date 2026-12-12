@@ -1,9 +1,11 @@
 package io.github.vahuaer.bosshelper.xposed
 
 import android.app.Activity
+import android.content.Context
 import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
@@ -79,6 +81,13 @@ object BossHookEngine {
     @Volatile
     private var directApplyInFlight = false
     private var directApplyStartedAt = 0L
+    private var directApplyLogged = false
+
+    // 前台状态与后台唤醒锁
+    @Volatile
+    private var resumedActivityCount = 0
+    private var backgroundWarned = false
+    private var wakeLock: PowerManager.WakeLock? = null
 
     // 预加载阶段：先滚到列表底部，再回到顶部开始筛选
     private enum class PreloadStage { IDLE, SCROLL_DOWN, SCROLL_UP }
@@ -129,6 +138,8 @@ object BossHookEngine {
                         if (activity.packageName != "com.hpbr.bosszhipin") return
 
                         topActivityRef = WeakReference(activity)
+                        resumedActivityCount++
+                        backgroundWarned = false
                         XposedBridge.log("BOSS Auto: Resumed Activity -> ${activity.javaClass.name}")
 
                         syncConfigFromProvider(activity)
@@ -138,6 +149,25 @@ object BossHookEngine {
             )
         } catch (e: Throwable) {
             XposedBridge.log("BOSS Auto: Hook Activity.onResume failed: ${e.message}")
+        }
+
+        try {
+            XposedHelpers.findAndHookMethod(
+                Activity::class.java,
+                "onPause",
+                object : XC_MethodHook() {
+                    override fun afterHookedMethod(param: MethodHookParam) {
+                        val activity = param.thisObject as? Activity ?: return
+                        if (activity.packageName != "com.hpbr.bosszhipin") return
+                        resumedActivityCount = (resumedActivityCount - 1).coerceAtLeast(0)
+                        XposedBridge.log(
+                            "BOSS Auto: Paused Activity -> ${activity.javaClass.name}, resumed=$resumedActivityCount"
+                        )
+                    }
+                }
+            )
+        } catch (e: Throwable) {
+            XposedBridge.log("BOSS Auto: Hook Activity.onPause failed: ${e.message}")
         }
     }
 
@@ -197,6 +227,38 @@ object BossHookEngine {
         IpcClient.heartbeat(activity, true)
     }
 
+    private fun acquireWakeLock(activity: Activity) {
+        try {
+            if (wakeLock?.isHeld == true) {
+                wakeLock?.acquire(30 * 60 * 1000L)
+                return
+            }
+            val powerManager = activity.applicationContext
+                .getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
+            wakeLock = powerManager.newWakeLock(
+                PowerManager.PARTIAL_WAKE_LOCK,
+                "BossAuto:AutoApply"
+            ).apply {
+                setReferenceCounted(false)
+                acquire(30 * 60 * 1000L)
+            }
+            XposedBridge.log("BOSS Auto: partial wake lock acquired")
+        } catch (t: Throwable) {
+            XposedBridge.log("BOSS Auto: acquire wake lock failed: ${t.message}")
+        }
+    }
+
+    private fun releaseWakeLock() {
+        try {
+            wakeLock?.let {
+                if (it.isHeld) it.release()
+            }
+        } catch (t: Throwable) {
+            XposedBridge.log("BOSS Auto: release wake lock failed: ${t.message}")
+        }
+        wakeLock = null
+    }
+
     private fun ensureLoopRunning() {
         if (isLoopScheduled) return
         isLoopScheduled = true
@@ -211,15 +273,29 @@ object BossHookEngine {
                 if (activity != null && !activity.isFinishing && !activity.isDestroyed) {
                     sendHeartbeat(activity)
                     IpcClient.fetchSnapshot(activity)?.let { snapshot ->
+                        val wasAutoEnabled = lastAutoEnabled
                         // 用户从暂停切到运行时，重新执行一次“到底再回顶”的预加载
-                        if (snapshot.autoEnabled && !lastAutoEnabled) {
+                        if (snapshot.autoEnabled && !wasAutoEnabled) {
                             preloadDone = false
                             preloadStage = PreloadStage.IDLE
                             preloadScreens = 0
                             preloadBottomHits = 0
+                            acquireWakeLock(activity)
+                        }
+                        if (!snapshot.autoEnabled && wasAutoEnabled) {
+                            releaseWakeLock()
                         }
                         lastAutoEnabled = snapshot.autoEnabled
                         NetworkProbe.enabled = snapshot.networkProbeEnabled
+
+                        if (snapshot.autoEnabled && snapshot.filterConfig.directApply && !directApplyLogged) {
+                            directApplyLogged = true
+                            recordEvent(
+                                activity,
+                                type = "INFO",
+                                message = "后端直投已开启（L2）：将直接调用 BOSS 内部加好友接口"
+                            )
+                        }
 
                         isAutoRunning = snapshot.autoEnabled
                         deliveredJobKeys.addAll(snapshot.deliveredKeys)
@@ -233,6 +309,15 @@ object BossHookEngine {
                         updateOverlay(activity, snapshot.floatWindowEnabled)
 
                         if (isAutoRunning) {
+                            if (resumedActivityCount == 0 && !backgroundWarned) {
+                                backgroundWarned = true
+                                currentStatusHint = "BOSS 在后台，列表可能停止加载"
+                                recordEvent(
+                                    activity,
+                                    type = "WARN",
+                                    message = "BOSS 直聘已进入后台：列表加载 / 滑动可能被系统暂停，建议保持前台；L2 后端直投仍会处理当前已加载的岗位"
+                                )
+                            }
                             nextDelay = AntiBanHelper.nextRandomDelay(
                                 snapshot.filterConfig.minDelayMs,
                                 snapshot.filterConfig.maxDelayMs
@@ -523,8 +608,8 @@ object BossHookEngine {
             return
         }
 
-        // 极速模式：直接从 Adapter 数据源读取职位，并尝试直接沟通
-        if (config.fastMode && tryFastMode(activity, rootView, config)) {
+        // 极速模式 / 后端直投：直接从 Adapter 数据源读取职位
+        if ((config.fastMode || config.directApply) && tryFastMode(activity, rootView, config)) {
             return
         }
 
@@ -763,14 +848,18 @@ object BossHookEngine {
             val status = job.recruiterStatus.ifBlank { extractRecruiterStatusFromView(cardView) }
             val company = job.company.ifBlank { "未知公司" }
 
-            val (passed, reason) = JobFilterEngine.checkListCard(
+            val hasDetailText = job.detailText.isNotBlank()
+            val (passed, reason) = JobFilterEngine.shouldApply(
                 jobTitle = job.jobTitle,
                 companyName = company,
                 region = region,
                 salaryText = job.salary,
+                detailText = job.detailText,
                 config = config,
+                checkDetail = hasDetailText,
                 recruiterStatus = status
             )
+            val detailSkipped = hasDetailRules && !hasDetailText
 
             if (!passed) {
                 currentStatusHint = "跳过: ${job.jobTitle}"
@@ -799,7 +888,7 @@ object BossHookEngine {
             }
 
             // L2 后端直投：直接调用 BOSS 内部「加好友 / 发起沟通」接口
-            if (config.directApply && !hasDetailRules) {
+            if (config.directApply) {
                 if (directApplyInFlight) {
                     currentStatusHint = "等待后端直投回调..."
                     return true
@@ -844,7 +933,8 @@ object BossHookEngine {
                         activity,
                         type = "INFO",
                         message = "后端直投已提交：${job.jobTitle} | $company | ${job.salary} | " +
-                            "bossId=${job.friendId} jobId=${job.jobId}",
+                            "bossId=${job.friendId} jobId=${job.jobId}" +
+                            if (detailSkipped) "（无详情文本，已跳过详情词校验）" else "",
                         deltaScan = 1,
                         deltaMatch = 1
                     )

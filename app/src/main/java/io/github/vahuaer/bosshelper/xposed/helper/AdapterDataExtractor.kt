@@ -30,6 +30,7 @@ object AdapterDataExtractor {
         val hasChat: Boolean,
         val communicateText: String,
         val bossName: String,
+        val detailText: String,
         val itemView: View?
     )
 
@@ -108,6 +109,10 @@ object AdapterDataExtractor {
                 val hasChat = (fields["hasChat"] as? Boolean) ?: false
                 val communicateText = pickString(fields, listOf("communicateText"))
                 val bossName = pickString(fields, listOf("bossName"))
+                val detailText = pickString(
+                    fields,
+                    listOf("postDescription", "jobPreviewDesc", "jobDescription", "jobDescText")
+                )
 
                 result.add(
                     RawJob(
@@ -127,6 +132,7 @@ object AdapterDataExtractor {
                         hasChat = hasChat,
                         communicateText = communicateText,
                         bossName = bossName,
+                        detailText = detailText,
                         itemView = findViewByPosition(recyclerView, layoutManager, index)
                     )
                 )
