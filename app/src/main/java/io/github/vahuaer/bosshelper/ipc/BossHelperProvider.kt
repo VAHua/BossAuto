@@ -1,0 +1,188 @@
+package io.github.vahuaer.bosshelper.ipc
+
+import android.content.ContentProvider
+import android.content.ContentValues
+import android.content.Context
+import android.content.UriMatcher
+import android.database.Cursor
+import android.database.MatrixCursor
+import android.net.Uri
+import android.os.Bundle
+import io.github.vahuaer.bosshelper.data.AppDatabase
+import io.github.vahuaer.bosshelper.data.ConfigRepository
+import io.github.vahuaer.bosshelper.data.entity.DeliveryLogEntity
+import io.github.vahuaer.bosshelper.data.entity.DeliveredJobEntity
+import io.github.vahuaer.bosshelper.data.entity.StatsEntity
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+class BossHelperProvider : ContentProvider() {
+
+    companion object {
+        const val AUTHORITY = "io.github.vahuaer.bosshelper.provider"
+        val BASE_URI: Uri = Uri.parse("content://$AUTHORITY")
+
+        const val METHOD_GET_CONFIG = "get_config"
+        const val METHOD_SET_RUNNING = "set_running"
+        const val METHOD_LOG_AND_STAT = "log_and_stat"
+        const val METHOD_MARK_DELIVERED = "mark_delivered"
+        const val METHOD_CHECK_DELIVERED = "check_delivered"
+        const val METHOD_RESET_STATS = "reset_stats"
+
+        private const val CODE_CONFIG = 1
+        private val uriMatcher = UriMatcher(UriMatcher.NO_MATCH).apply {
+            addURI(AUTHORITY, "config", CODE_CONFIG)
+        }
+
+        private fun todayDateStr(): String {
+            return SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
+        }
+    }
+
+    override fun onCreate(): Boolean = true
+
+    override fun call(method: String, arg: String?, extras: Bundle?): Bundle {
+        val ctx = context ?: return Bundle()
+        val dao = AppDatabase.getDatabase(ctx).bossDao()
+        val reply = Bundle()
+
+        when (method) {
+            METHOD_GET_CONFIG -> {
+                val prefs = ConfigRepository.getPrefs(ctx)
+                val blackCompanies = dao.getBlackCompaniesSync()
+                val deliveredKeys = dao.getDeliveredJobKeysSync()
+                val stats = ensureTodayStats(dao)
+
+                reply.putBoolean("auto_enabled", prefs.getBoolean(ConfigRepository.KEY_ENABLED, false))
+                reply.putBoolean("float_window_enabled", prefs.getBoolean(ConfigRepository.KEY_FLOAT_WINDOW, true))
+                reply.putString("include_keywords", prefs.getString(ConfigRepository.KEY_INCLUDE_KEYWORDS, "") ?: "")
+                reply.putString("exclude_keywords", prefs.getString(ConfigRepository.KEY_EXCLUDE_KEYWORDS, "外包, 外派, 驻场") ?: "")
+                reply.putString("detail_include_keywords", prefs.getString(ConfigRepository.KEY_DETAIL_INCLUDE, "") ?: "")
+                reply.putString("detail_exclude_keywords", prefs.getString(ConfigRepository.KEY_DETAIL_EXCLUDE, "驻场, 外包") ?: "")
+                reply.putString("target_regions", prefs.getString(ConfigRepository.KEY_TARGET_REGIONS, "") ?: "")
+                reply.putString("min_salary", prefs.getString(ConfigRepository.KEY_MIN_SALARY, "") ?: "")
+                reply.putString("max_salary", prefs.getString(ConfigRepository.KEY_MAX_SALARY, "") ?: "")
+                reply.putString("max_daily", prefs.getString(ConfigRepository.KEY_MAX_DAILY, "150") ?: "150")
+                reply.putString("min_delay_ms", prefs.getString(ConfigRepository.KEY_MIN_DELAY, "2500") ?: "2500")
+                reply.putString("max_delay_ms", prefs.getString(ConfigRepository.KEY_MAX_DELAY, "5000") ?: "5000")
+                reply.putBoolean("auto_back_after_greet", prefs.getBoolean(ConfigRepository.KEY_GREETING_BACK, true))
+                reply.putStringArrayList("black_companies", ArrayList(blackCompanies))
+                reply.putStringArrayList("delivered_keys", ArrayList(deliveredKeys))
+
+                reply.putInt("scan_count", stats.scanCount)
+                reply.putInt("match_count", stats.matchCount)
+                reply.putInt("success_count", stats.successCount)
+                reply.putInt("skip_count", stats.skipCount)
+                reply.putInt("fail_count", stats.failCount)
+                reply.putInt("today_success_count", stats.todaySuccessCount)
+            }
+
+            METHOD_SET_RUNNING -> {
+                val running = extras?.getBoolean("auto_enabled", false) ?: false
+                ConfigRepository.setAutoEnabled(ctx, running)
+                ctx.contentResolver.notifyChange(BASE_URI, null)
+                reply.putBoolean("ok", true)
+            }
+
+            METHOD_LOG_AND_STAT -> {
+                val logType = extras?.getString("type") ?: "INFO"
+                val message = extras?.getString("message") ?: ""
+                val deltaScan = extras?.getInt("delta_scan", 0) ?: 0
+                val deltaMatch = extras?.getInt("delta_match", 0) ?: 0
+                val deltaSuccess = extras?.getInt("delta_success", 0) ?: 0
+                val deltaSkip = extras?.getInt("delta_skip", 0) ?: 0
+                val deltaFail = extras?.getInt("delta_fail", 0) ?: 0
+
+                if (message.isNotBlank()) {
+                    dao.insertLogSync(
+                        DeliveryLogEntity(
+                            timestamp = System.currentTimeMillis(),
+                            type = logType,
+                            message = message
+                        )
+                    )
+                }
+
+                if (deltaScan != 0 || deltaMatch != 0 || deltaSuccess != 0 || deltaSkip != 0 || deltaFail != 0) {
+                    val current = ensureTodayStats(dao)
+                    val updated = current.copy(
+                        scanCount = current.scanCount + deltaScan,
+                        matchCount = current.matchCount + deltaMatch,
+                        successCount = current.successCount + deltaSuccess,
+                        skipCount = current.skipCount + deltaSkip,
+                        failCount = current.failCount + deltaFail,
+                        todaySuccessCount = current.todaySuccessCount + deltaSuccess
+                    )
+                    dao.updateStatsSync(updated)
+                    reply.putInt("scan_count", updated.scanCount)
+                    reply.putInt("match_count", updated.matchCount)
+                    reply.putInt("success_count", updated.successCount)
+                    reply.putInt("skip_count", updated.skipCount)
+                    reply.putInt("fail_count", updated.failCount)
+                    reply.putInt("today_success_count", updated.todaySuccessCount)
+                }
+            }
+
+            METHOD_MARK_DELIVERED -> {
+                val jobKey = extras?.getString("job_key") ?: ""
+                val jobTitle = extras?.getString("job_title") ?: ""
+                val companyName = extras?.getString("company_name") ?: ""
+                val salary = extras?.getString("salary") ?: ""
+                val region = extras?.getString("region") ?: ""
+                if (jobKey.isNotBlank()) {
+                    dao.insertDeliveredJobSync(
+                        DeliveredJobEntity(
+                            jobKey = jobKey,
+                            jobTitle = jobTitle,
+                            companyName = companyName,
+                            salary = salary,
+                            region = region,
+                            timestamp = System.currentTimeMillis()
+                        )
+                    )
+                }
+                reply.putBoolean("ok", true)
+            }
+
+            METHOD_RESET_STATS -> {
+                dao.updateStatsSync(StatsEntity(id = 1, lastResetDate = todayDateStr()))
+                reply.putBoolean("ok", true)
+            }
+        }
+        return reply
+    }
+
+    private fun ensureTodayStats(dao: io.github.vahuaer.bosshelper.data.dao.BossDao): StatsEntity {
+        val today = todayDateStr()
+        val current = dao.getStatsSync() ?: StatsEntity(id = 1, lastResetDate = today)
+        return if (current.lastResetDate != today) {
+            val resetToday = current.copy(todaySuccessCount = 0, lastResetDate = today)
+            dao.updateStatsSync(resetToday)
+            resetToday
+        } else {
+            current
+        }
+    }
+
+    override fun query(
+        uri: Uri,
+        projection: Array<out String>?,
+        selection: String?,
+        selectionArgs: Array<out String>?,
+        sortOrder: String?
+    ): Cursor? {
+        val ctx = context ?: return null
+        if (uriMatcher.match(uri) == CODE_CONFIG) {
+            val cursor = MatrixCursor(arrayOf("auto_enabled"))
+            cursor.addRow(arrayOf(if (ConfigRepository.isAutoEnabled(ctx)) 1 else 0))
+            return cursor
+        }
+        return null
+    }
+
+    override fun getType(uri: Uri): String? = null
+    override fun insert(uri: Uri, values: ContentValues?): Uri? = null
+    override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int = 0
+    override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?): Int = 0
+}
