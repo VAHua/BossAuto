@@ -18,6 +18,7 @@ import de.robv.android.xposed.callbacks.XC_LoadPackage
 import io.github.vahuaer.bosshelper.xposed.helper.AdapterDataExtractor
 import io.github.vahuaer.bosshelper.xposed.helper.AntiBanHelper
 import io.github.vahuaer.bosshelper.xposed.helper.DirectApplyHelper
+import io.github.vahuaer.bosshelper.xposed.helper.F1ListRefresher
 import io.github.vahuaer.bosshelper.xposed.helper.InAppFloatingOverlay
 import io.github.vahuaer.bosshelper.xposed.helper.IpcClient
 import io.github.vahuaer.bosshelper.xposed.helper.JobFilterEngine
@@ -83,6 +84,8 @@ object BossHookEngine {
     private var directApplyStartedAt = 0L
     private var directApplyLogged = false
     private var offscreenModeLogged = false
+    private var lastBgLoadAt = 0L
+    private var bgLoadUnavailableLogged = false
 
     // 前台状态与后台唤醒锁
     @Volatile
@@ -1066,12 +1069,42 @@ object BossHookEngine {
             return true
         }
         if (offscreenHandled) {
-            currentStatusHint = "已处理完已加载岗位，等待回到前台加载更多"
+            currentStatusHint = "已处理完已加载岗位，正在请求加载下一页..."
+            maybeRequestBackgroundPage(activity, config)
             stepDelayOverride = 2500L
             updateOverlay(activity, true)
             return true
         }
         return false
+    }
+
+    /**
+     * 后台时触发 BOSS 自己的 F1 Presenter 加载下一页。
+     * 不伪造请求，复用 App 的网络栈、登录态和签名。
+     */
+    private fun maybeRequestBackgroundPage(activity: Activity, config: JobFilterEngine.FilterConfig) {
+        if (!config.directApply) return
+        if (resumedActivityCount > 0) return
+
+        val now = System.currentTimeMillis()
+        if (now - lastBgLoadAt < 5_000L) return
+        lastBgLoadAt = now
+
+        val ok = F1ListRefresher.triggerLoadMore()
+        if (ok) {
+            recordEvent(
+                activity,
+                type = "INFO",
+                message = "后台已请求加载下一页岗位，等待列表更新..."
+            )
+        } else if (!bgLoadUnavailableLogged) {
+            bgLoadUnavailableLogged = true
+            recordEvent(
+                activity,
+                type = "WARN",
+                message = "后台无法触发列表加载（未捕获到 F1 Presenter），请回到前台一次或等待 L2 列表接口适配"
+            )
+        }
     }
 
     private fun extractRegionFromView(view: View): String {
