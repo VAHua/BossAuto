@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.2.8] - 2026-12-12
+
+### 紧急修复
+- 回滚 v1.2.7 引入的全局 `ClassLoader.loadClass` Hook。该 Hook 会在 BOSS 启动阶段造成类加载递归/卡死，导致 BOSS 直聘无法打开。
+- 网络探针恢复为稳定模式：仅 Hook 已知网络类（OkHttp 3.x/4.x、OkHttpClient、InterceptorChain、URLConnection），不再做全局类扫描。
+- 保留统计域名过滤与探针状态日志。
+
+> 如果你已经安装 v1.2.7 且 BOSS 打不开：先在 LSPosed 中停用 BOSS Auto（或取消 BOSS 直聘作用域），安装 v1.2.8 后再重新启用。
+
 ## [1.2.7] - 2026-12-12
 
 ### 修复

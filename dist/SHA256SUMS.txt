@@ -1,1 +1,1 @@
-b70cedeb687ba6e789527681a6f81efdb5dfaca470a175278666d2e114b58659  BOSS_Auto_v1.2.7.apk
+b7bd81bbe74db21f7b4ae3dad33f5b0fdc9b34b39afc3c46b9316fb0b1bc737f  BOSS_Auto_v1.2.8.apk

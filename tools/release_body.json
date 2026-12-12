@@ -1,3 +1,3 @@
 {
-  "body": "### 修复\n- 修复被混淆 OkHttp 无法识别的问题\n  - 新增按方法签名自动识别网络类：execute/enqueue/request、newCall、proceed\n  - 记录所有已加载类，开启探针后后台扫描并 Hook 命中类\n  - 自动过滤 shumeng/umeng/bugly/sentry 等统计上报域名，减少噪音\n  - 命中类名与抓取结果写入控制端日志\n\n### 使用\n1. 安装后重启 BOSS 直聘\n2. 打开网络探针\n3. 等待日志出现「探针命中 Call/Client/Chain 类：...」\n4. 在 BOSS 内手动点一次「立即沟通」\n5. 回到控制端查看 [NET] 日志\n\n### 说明\n- 如果只看到 uni-shumeng 的统计上报，说明那只是埋点请求，真正的沟通接口还没被命中\n- 若扫描后仍无命中，需要提供 BOSS 版本号，改用 Cronet/自研网络栈适配"
+  "body": "### 紧急修复\n- 回滚 v1.2.7 引入的全局 ClassLoader.loadClass Hook，该 Hook 会导致 BOSS 直聘启动时类加载递归/卡死，无法打开\n- 网络探针恢复为稳定模式：仅 Hook 已知网络类（OkHttp 3.x/4.x、OkHttpClient、InterceptorChain、URLConnection）\n- 保留统计域名过滤与探针状态日志\n\n### 升级说明\n如果你已安装 v1.2.7 且 BOSS 打不开：\n1. 先在 LSPosed 中停用 BOSS Auto，或取消 BOSS 直聘作用域\n2. 安装 v1.2.8\n3. 重新启用模块并强制停止 BOSS 直聘\n\n### 后续\n- 被混淆网络库的适配不再使用全局类加载 Hook，改为按 BOSS 版本定向分析"
 }
