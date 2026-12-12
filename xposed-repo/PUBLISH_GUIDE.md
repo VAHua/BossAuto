@@ -27,11 +27,13 @@
 - `README.md`（必需）：详细说明
 - `SOURCE_URL`（推荐）：源码地址
 
-然后在仓库 **Settings / 主页齿轮** 中设置：
+然后在仓库 **Settings / 主页齿轮** 中设置（必须用浏览器，API 没有修改 description 的权限）：
 
-- Description：`BOSS Auto`
+- Description：`BOSS Auto`（**必填**，为空时模块不会出现在 LSPosed 仓库列表）
 - Website：`https://github.com/VAHua/BossAuto`
 - Topics：`xposed`、`xposed-module`、`lsposed`、`lsposed-module`
+
+> ⚠️ 首次收录失败的常见原因就是 Description 为空。设置完成后，索引构建通常需要 5 分钟到 3 个工作日。
 
 ## 三、发布版本
 
