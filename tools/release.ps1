@@ -55,7 +55,8 @@ try {
         prerelease       = $false
         make_latest      = "true"
     } | ConvertTo-Json
-    $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases" -Method Post -Headers $headers -ContentType "application/json" -Body $body
+    # PowerShell 5.1 直接传字符串会按本地代码页编码导致中文变问号，这里显式使用 UTF-8 字节
+    $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases" -Method Post -Headers $headers -ContentType "application/json; charset=utf-8" -Body ([Text.Encoding]::UTF8.GetBytes($body))
 } catch {
     Write-Host "    创建失败，尝试获取已有 Release ..."
     $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases/tags/$Tag" -Headers $headers
