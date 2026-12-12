@@ -20,6 +20,7 @@
 
 > 作者：**by.酷安：苏格拉没有底寻雾启事**
 > 包名：`io.github.vahuaer.bosshelper`
+> 仓库：https://github.com/VAHua/BossAuto
 
 ## ✨ 项目简介
 
@@ -86,7 +87,7 @@
 ## 🔧 构建
 
 ```bash
-git clone https://github.com/<your-name>/BossAuto.git
+git clone https://github.com/VAHua/BossAuto.git
 cd BossAuto
 ./gradlew assembleRelease
 ```
