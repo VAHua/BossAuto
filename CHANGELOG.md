@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.2.9] - 2026-12-12
+
+### 新增
+- **L2 后端直投（实验）**：跳过详情页与点击，直接调用 BOSS 内部「加好友 / 发起沟通」链路
+  - 从列表 Adapter 读取 `bossId / jobId / securityId / expectId / lid / friendSource`
+  - 构造 `CreateFriendManager.FriendParams`，调用 `CreateFriendManager.h(...)`
+  - 由 BOSS 自己构造 `BossCreateFriendRequest`（`zpjob/chat/add/friend`），复用 App 的 Cookie / 签名 / 拦截器
+  - 成功/失败通过回调统计，失败自动回退 UI 模式
+  - 已沟通过的岗位（`hasChat` / 「继续沟通」）自动跳过
+  - 默认关闭，可在配置页「安全与节奏」中开启
+
+### 说明
+- 后端直投仍属于调用目标 App 内部实现，随 BOSS 版本变化可能失效
+- 开启后不再需要打开详情页，单均耗时可降到 1~3 秒
+
 ## [1.2.8] - 2026-12-12
 
 ### 紧急修复

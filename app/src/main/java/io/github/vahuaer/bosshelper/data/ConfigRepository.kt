@@ -25,6 +25,7 @@ object ConfigRepository {
     const val KEY_LAST_HEARTBEAT = "last_heartbeat"
     const val KEY_FAST_MODE = "fast_mode"
     const val KEY_NETWORK_PROBE = "network_probe"
+    const val KEY_DIRECT_APPLY = "direct_apply"
 
     fun getPrefs(context: Context): SharedPreferences {
         return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
@@ -74,7 +75,8 @@ object ConfigRepository {
             minDelayMs = prefs.getString(KEY_MIN_DELAY, "2500")?.trim()?.toLongOrNull() ?: 2500L,
             maxDelayMs = prefs.getString(KEY_MAX_DELAY, "5000")?.trim()?.toLongOrNull() ?: 5000L,
             autoBackAfterGreet = prefs.getBoolean(KEY_GREETING_BACK, true),
-            fastMode = prefs.getBoolean(KEY_FAST_MODE, true)
+            fastMode = prefs.getBoolean(KEY_FAST_MODE, true),
+            directApply = prefs.getBoolean(KEY_DIRECT_APPLY, false)
         )
     }
 

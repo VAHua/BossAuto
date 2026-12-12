@@ -87,6 +87,22 @@ object NetworkProbe {
             }
         }
 
+        // BOSS 14.210 混淆版：okhttp3.f0 = OkHttpClient，newCall 被重命名为 b(Request)
+        val obfClient = findClass(classLoader, "okhttp3.f0")
+        if (obfClient != null) {
+            val hook = object : XC_MethodHook() {
+                override fun beforeHookedMethod(param: MethodHookParam) {
+                    if (!enabled) return
+                    if (param.args.size == 1) {
+                        logRequest(param.args[0])
+                    }
+                }
+            }
+            if (hookAll(obfClient, "b", hook)) {
+                installedHooks.add("okhttp3.f0.b (OkHttpClient.newCall)")
+            }
+        }
+
         // InterceptorChain.proceed
         val chain = findClass(classLoader, "okhttp3.internal.http.RealInterceptorChain")
         if (chain != null) {
@@ -167,11 +183,7 @@ object NetworkProbe {
         val url = requestUrl(request) ?: return
         if (isAnalytics(url)) return
 
-        val method = try {
-            (XposedHelpers.callMethod(request, "method") as? String) ?: "?"
-        } catch (t: Throwable) {
-            "?"
-        }
+        val method = requestMethod(request)
         val host = parseHost(url)
         val lower = url.lowercase()
         val isKeyword = KEYWORDS.any { lower.contains(it) }
@@ -182,33 +194,58 @@ object NetworkProbe {
         if (!(isKeyword || (isZhipin && isPost))) return
         if (!allowLog("$method ${url.substringBefore('?')}")) return
 
-        val body = bodyToString(
-            try {
-                XposedHelpers.callMethod(request, "body")
-            } catch (t: Throwable) {
-                null
-            }
-        )
+        val body = bodyToString(requestBody(request))
         val line = "$method $url" + if (body.isNotEmpty()) " | $body" else ""
         report("NET", line.take(1500))
     }
 
     private fun requestUrl(request: Any?): String? {
         if (request == null) return null
-        try {
-            val url = XposedHelpers.callMethod(request, "url")
-            if (url != null) {
-                val text = url.toString()
-                if (text.startsWith("http")) return text
+        // 未混淆: url()；BOSS 14.210 混淆: k()
+        for (name in listOf("url", "k")) {
+            try {
+                val url = XposedHelpers.callMethod(request, name)
+                if (url != null) {
+                    val text = url.toString()
+                    if (text.startsWith("http")) return text
+                }
+            } catch (t: Throwable) {
+                // ignore
             }
-        } catch (t: Throwable) {
-            // ignore
         }
         return try {
             Regex("https?://[^\\s\"'<>]+").find(request.toString())?.value
         } catch (t: Throwable) {
             null
         }
+    }
+
+    private fun requestMethod(request: Any?): String {
+        if (request == null) return "?"
+        // 未混淆: method()；BOSS 14.210 混淆: g()
+        for (name in listOf("method", "g")) {
+            try {
+                val value = XposedHelpers.callMethod(request, name) as? String
+                if (!value.isNullOrBlank()) return value
+            } catch (t: Throwable) {
+                // ignore
+            }
+        }
+        return "?"
+    }
+
+    private fun requestBody(request: Any?): Any? {
+        if (request == null) return null
+        // 未混淆: body()；BOSS 14.210 混淆: a()
+        for (name in listOf("body", "a")) {
+            try {
+                val value = XposedHelpers.callMethod(request, name)
+                if (value != null) return value
+            } catch (t: Throwable) {
+                // ignore
+            }
+        }
+        return null
     }
 
     private fun parseHost(url: String): String {
@@ -245,20 +282,22 @@ object NetworkProbe {
     private fun bodyToString(body: Any?): String {
         if (body == null) return ""
         return try {
-            val className = body.javaClass.name
-            if (className.contains("FormBody")) {
-                val size = XposedHelpers.callMethod(body, "size") as? Int ?: 0
-                val sb = StringBuilder()
-                for (i in 0 until size.coerceAtMost(40)) {
-                    val name = XposedHelpers.callMethod(body, "name", i) as? String ?: ""
-                    val value = XposedHelpers.callMethod(body, "value", i) as? String ?: ""
-                    sb.append(name).append('=').append(value.take(160)).append('&')
+            val methods = body.javaClass.methods.map { it.name }.toHashSet()
+            when {
+                // FormBody / 混淆后的 FormBody：size() + name(int) + value(int)
+                "size" in methods && "name" in methods && "value" in methods -> {
+                    val size = XposedHelpers.callMethod(body, "size") as? Int ?: 0
+                    val sb = StringBuilder()
+                    for (i in 0 until size.coerceAtMost(40)) {
+                        val name = XposedHelpers.callMethod(body, "name", i) as? String ?: ""
+                        val value = XposedHelpers.callMethod(body, "value", i) as? String ?: ""
+                        sb.append(name).append('=').append(value.take(160)).append('&')
+                    }
+                    sb.toString().trimEnd('&')
                 }
-                sb.toString().trimEnd('&')
-            } else if (className.contains("MultipartBody")) {
-                "[multipart]"
-            } else {
-                body.toString().take(300)
+
+                body.javaClass.name.contains("MultipartBody") || "parts" in methods -> "[multipart]"
+                else -> body.toString().take(300)
             }
         } catch (t: Throwable) {
             ""

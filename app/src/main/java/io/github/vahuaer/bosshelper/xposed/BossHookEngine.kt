@@ -15,6 +15,7 @@ import de.robv.android.xposed.XposedHelpers
 import de.robv.android.xposed.callbacks.XC_LoadPackage
 import io.github.vahuaer.bosshelper.xposed.helper.AdapterDataExtractor
 import io.github.vahuaer.bosshelper.xposed.helper.AntiBanHelper
+import io.github.vahuaer.bosshelper.xposed.helper.DirectApplyHelper
 import io.github.vahuaer.bosshelper.xposed.helper.InAppFloatingOverlay
 import io.github.vahuaer.bosshelper.xposed.helper.IpcClient
 import io.github.vahuaer.bosshelper.xposed.helper.JobFilterEngine
@@ -73,6 +74,11 @@ object BossHookEngine {
 
     // 模块心跳（供控制端检测模块是否正常运行）
     private var lastHeartbeatAt = 0L
+
+    // 后端直投进行中（避免并发请求）
+    @Volatile
+    private var directApplyInFlight = false
+    private var directApplyStartedAt = 0L
 
     // 预加载阶段：先滚到列表底部，再回到顶部开始筛选
     private enum class PreloadStage { IDLE, SCROLL_DOWN, SCROLL_UP }
@@ -715,6 +721,16 @@ object BossHookEngine {
         rootView: View,
         config: JobFilterEngine.FilterConfig
     ): Boolean {
+        if (directApplyInFlight && System.currentTimeMillis() - directApplyStartedAt > 15_000L) {
+            directApplyInFlight = false
+            recordEvent(
+                activity,
+                type = "ERROR",
+                message = "后端直投超时未收到回调，已重置",
+                deltaFail = 1
+            )
+        }
+
         val recyclerView = ScrollHelper.findVerticalScrollableView(rootView) ?: return false
         val jobs = AdapterDataExtractor.extract(recyclerView)
         if (jobs.isEmpty()) return false
@@ -767,6 +783,81 @@ object BossHookEngine {
                     deltaSkip = 1
                 )
                 continue
+            }
+
+            // 已沟通过的岗位直接跳过
+            if (job.hasChat || job.communicateText == "继续沟通") {
+                currentStatusHint = "已沟通过: ${job.jobTitle}"
+                recordEvent(
+                    activity,
+                    type = "SKIP",
+                    message = "跳过已沟通岗位：${job.jobTitle} ($company)",
+                    deltaScan = 1,
+                    deltaSkip = 1
+                )
+                continue
+            }
+
+            // L2 后端直投：直接调用 BOSS 内部「加好友 / 发起沟通」接口
+            if (config.directApply && !hasDetailRules) {
+                if (directApplyInFlight) {
+                    currentStatusHint = "等待后端直投回调..."
+                    return true
+                }
+                val callbackJobKey = jobKey
+                val callbackTitle = job.jobTitle
+                val callbackCompany = company
+                val callbackSalary = job.salary
+                val callbackRegion = region
+                val result = DirectApplyHelper.apply(activity, job) { success, message ->
+                    directApplyInFlight = false
+                    if (success) {
+                        deliveredJobKeys.add(callbackJobKey)
+                        IpcClient.markDelivered(
+                            context = activity,
+                            jobKey = callbackJobKey,
+                            jobTitle = callbackTitle,
+                            companyName = callbackCompany,
+                            salary = callbackSalary,
+                            region = callbackRegion
+                        )
+                        recordEvent(
+                            activity,
+                            type = "SUCCESS",
+                            message = "后端直投成功：$callbackTitle | $callbackCompany | $callbackSalary | $callbackRegion",
+                            deltaSuccess = 1
+                        )
+                    } else {
+                        recordEvent(
+                            activity,
+                            type = "ERROR",
+                            message = "后端直投失败：$callbackTitle -> $message",
+                            deltaFail = 1
+                        )
+                    }
+                }
+                if (result.invoked) {
+                    directApplyInFlight = true
+                    directApplyStartedAt = System.currentTimeMillis()
+                    currentStatusHint = "后端直投: ${job.jobTitle}"
+                    recordEvent(
+                        activity,
+                        type = "INFO",
+                        message = "后端直投已提交：${job.jobTitle} | $company | ${job.salary} | " +
+                            "bossId=${job.friendId} jobId=${job.jobId}",
+                        deltaScan = 1,
+                        deltaMatch = 1
+                    )
+                    pendingJob = null
+                    return true
+                } else {
+                    recordEvent(
+                        activity,
+                        type = "WARN",
+                        message = "后端直投不可用（${result.reason}），回退 UI",
+                        deltaScan = 1
+                    )
+                }
             }
 
             // 没有详情关键词规则时，直接点卡片里的「沟通」，跳过详情页

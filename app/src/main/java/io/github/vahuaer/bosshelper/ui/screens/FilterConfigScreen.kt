@@ -67,6 +67,9 @@ fun FilterConfigScreen() {
     var fastMode by remember {
         mutableStateOf(prefs.getBoolean(ConfigRepository.KEY_FAST_MODE, true))
     }
+    var directApply by remember {
+        mutableStateOf(prefs.getBoolean(ConfigRepository.KEY_DIRECT_APPLY, false))
+    }
     var networkProbe by remember {
         mutableStateOf(prefs.getBoolean(ConfigRepository.KEY_NETWORK_PROBE, false))
     }
@@ -96,6 +99,7 @@ fun FilterConfigScreen() {
             .putString(ConfigRepository.KEY_MAX_DELAY, maxDelayMs)
             .putString(ConfigRepository.KEY_RECRUITER_STATUS, selectedStatuses.joinToString(","))
             .putBoolean(ConfigRepository.KEY_FAST_MODE, fastMode)
+            .putBoolean(ConfigRepository.KEY_DIRECT_APPLY, directApply)
             .putBoolean(ConfigRepository.KEY_NETWORK_PROBE, networkProbe)
             .putBoolean(ConfigRepository.KEY_GREETING_BACK, autoBackAfterGreet)
             .apply()
@@ -442,6 +446,31 @@ fun FilterConfigScreen() {
                     onCheckedChange = {
                         fastMode = it
                         prefs.edit().putBoolean(ConfigRepository.KEY_FAST_MODE, it).apply()
+                    }
+                )
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "后端直投（L2 实验）",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text(
+                        text = "直接调用 BOSS 内部加好友接口，跳过详情页与点击；需要列表数据能读到 bossId / securityId，失败会自动回退 UI",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = directApply,
+                    onCheckedChange = {
+                        directApply = it
+                        prefs.edit().putBoolean(ConfigRepository.KEY_DIRECT_APPLY, it).apply()
                     }
                 )
             }

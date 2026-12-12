@@ -21,6 +21,15 @@ object AdapterDataExtractor {
         val region: String,
         val recruiterStatus: String,
         val jobId: String,
+        val friendId: String,
+        val securityId: String,
+        val expectId: String,
+        val lid: String,
+        val friendSource: Int,
+        val encryptJobId: String,
+        val hasChat: Boolean,
+        val communicateText: String,
+        val bossName: String,
         val itemView: View?
     )
 
@@ -39,6 +48,10 @@ object AdapterDataExtractor {
     private val DISTRICT_KEYS = listOf(
         "districtName", "district", "areaDistrict", "businessDistrict", "address", "workArea"
     )
+    private val FRIEND_ID_KEYS = listOf("bossId", "friendId", "userId", "encryptBossId")
+    private val EXPECT_ID_KEYS = listOf("expectId", "expectJobId")
+    private val LID_KEYS = listOf("lid", "securityLid")
+    private val SECURITY_ID_KEYS = listOf("securityId", "bossSecurityId", "encryptSecurityId")
     private val STATUS_KEYS = listOf(
         "bossActiveStatus", "bossActiveDesc", "activeStatus", "activeDesc",
         "bossActiveTime", "bossOnlineStatus", "activeTimeDesc"
@@ -86,6 +99,15 @@ object AdapterDataExtractor {
                 }
                 val status = pickString(fields, STATUS_KEYS, allowNumber = false)
                 val jobId = pickString(fields, JOB_ID_KEYS)
+                val friendId = pickString(fields, FRIEND_ID_KEYS)
+                val securityId = pickString(fields, SECURITY_ID_KEYS)
+                val expectId = pickString(fields, EXPECT_ID_KEYS)
+                val lid = pickString(fields, LID_KEYS)
+                val friendSource = (fields["friendSource"] as? Number)?.toInt() ?: 0
+                val encryptJobId = pickString(fields, listOf("encryptJobId"))
+                val hasChat = (fields["hasChat"] as? Boolean) ?: false
+                val communicateText = pickString(fields, listOf("communicateText"))
+                val bossName = pickString(fields, listOf("bossName"))
 
                 result.add(
                     RawJob(
@@ -96,6 +118,15 @@ object AdapterDataExtractor {
                         region = region,
                         recruiterStatus = status,
                         jobId = jobId,
+                        friendId = friendId,
+                        securityId = securityId,
+                        expectId = expectId,
+                        lid = lid,
+                        friendSource = friendSource,
+                        encryptJobId = encryptJobId,
+                        hasChat = hasChat,
+                        communicateText = communicateText,
+                        bossName = bossName,
                         itemView = findViewByPosition(recyclerView, layoutManager, index)
                     )
                 )
