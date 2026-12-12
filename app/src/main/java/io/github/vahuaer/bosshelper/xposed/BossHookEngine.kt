@@ -65,6 +65,9 @@ object BossHookEngine {
     // 列表页未识别到卡片 / 无法滚动的连续循环次数
     private var noCardCycles = 0
 
+    // 列表扫描时的快速循环延迟覆盖（滚动后加速扫描）
+    private var stepDelayOverride: Long? = null
+
     // 官方上限提示 & 每日上限只提示一次，避免日志刷屏
     private var limitStopNotified = false
 
@@ -193,7 +196,12 @@ object BossHookEngine {
                                 snapshot.filterConfig.maxDelayMs
                             )
                             executeStep(activity, snapshot.filterConfig)
+                            stepDelayOverride?.let {
+                                nextDelay = it
+                                stepDelayOverride = null
+                            }
                         } else {
+                            stepDelayOverride = null
                             currentStatusHint = "已暂停，点击下方按钮开始"
                             updateOverlay(activity, snapshot.floatWindowEnabled)
                         }
@@ -478,7 +486,7 @@ object BossHookEngine {
                 )
             }
             // 即使没识别到卡片也尝试滑动，避免卡在当前屏
-            ScrollHelper.scrollListDown(rootView)
+            applyScrollOutcome(ScrollHelper.scrollListDown(rootView))
             return
         }
         noCardCycles = 0
@@ -562,13 +570,19 @@ object BossHookEngine {
         updateOverlay(activity, true)
         XposedBridge.log("BOSS Auto: Screen scanned ($scannedCount/${cards.size}), now scrolling down.")
 
-        val scrolled = ScrollHelper.scrollListDown(rootView)
-        if (!scrolled) {
-            recordEvent(
-                activity,
-                type = "INFO",
-                message = "当前列表已滑到底部或暂无可滚动区域，等待新岗位加载"
-            )
+        applyScrollOutcome(ScrollHelper.scrollListDown(rootView))
+    }
+
+    /**
+     * 根据滚动结果调整下一次扫描节奏：
+     * - 正常滚动：约 0.7~1.1 秒后立刻扫描下一屏（暴力快速扫描）
+     * - 触底：约 1.4~2.0 秒后重试，给列表加载留出时间
+     */
+    private fun applyScrollOutcome(outcome: ScrollHelper.Outcome) {
+        stepDelayOverride = when (outcome) {
+            ScrollHelper.Outcome.MOVED -> kotlin.random.Random.nextLong(700L, 1100L)
+            ScrollHelper.Outcome.AT_BOTTOM -> kotlin.random.Random.nextLong(1400L, 2000L)
+            ScrollHelper.Outcome.NO_TARGET -> kotlin.random.Random.nextLong(1500L, 2200L)
         }
     }
 

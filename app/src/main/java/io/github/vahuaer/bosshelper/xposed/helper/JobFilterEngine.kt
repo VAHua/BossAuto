@@ -80,11 +80,9 @@ object JobFilterEngine {
             }
         }
 
-        // 4. 地区匹配检查
+        // 4. 地区匹配检查（支持“输入省份 -> 匹配其下辖城市”，如输入“四川”可匹配“成都”）
         if (config.targetRegions.isNotEmpty() && region.isNotBlank()) {
-            val hitRegion = config.targetRegions.any {
-                it.isNotBlank() && region.contains(it, ignoreCase = true)
-            }
+            val hitRegion = config.targetRegions.any { matchesRegion(it, region) }
             if (!hitRegion) {
                 return false to "地区不匹配($region)"
             }
@@ -141,6 +139,144 @@ object JobFilterEngine {
 
         return true to "匹配通过"
     }
+
+    /**
+     * 地区匹配：
+     * - 直接包含（如输入“成都”，岗位地区“成都·武侯区”）
+     * - 输入省份时，匹配其下辖地级市（如输入“四川”，岗位地区“成都”）
+     * - 岗位地区为“全国”时视为匹配
+     */
+    fun matchesRegion(targetRegion: String, jobRegion: String): Boolean {
+        val t = targetRegion.trim()
+        val job = jobRegion.trim()
+        if (t.isEmpty() || job.isEmpty()) return true
+        if (t == "全国" || t == "不限") return true
+        if (job.contains("全国")) return true
+        if (job.contains(t, ignoreCase = true)) return true
+
+        val province = normalizeProvince(t)
+        if (province.isNotEmpty() && job.contains(province, ignoreCase = true)) return true
+
+        val cities = PROVINCE_CITY_MAP[province] ?: PROVINCE_CITY_MAP[t]
+        if (!cities.isNullOrEmpty()) {
+            return cities.any { city -> job.contains(city, ignoreCase = true) }
+        }
+        return false
+    }
+
+    private fun normalizeProvince(raw: String): String {
+        var s = raw.trim()
+        s = s.removeSuffix("特别行政区")
+        s = s.removeSuffix("自治区")
+        s = s.removeSuffix("省")
+        s = s.removeSuffix("市")
+        s = s.replace("壮族", "").replace("回族", "").replace("维吾尔", "")
+        return s
+    }
+
+    /**
+     * 省级行政区 -> 主要地级市/州，用于“输入省份匹配下辖城市”
+     */
+    private val PROVINCE_CITY_MAP: Map<String, List<String>> = mapOf(
+        "北京" to listOf("北京"),
+        "天津" to listOf("天津"),
+        "上海" to listOf("上海"),
+        "重庆" to listOf("重庆"),
+        "河北" to listOf(
+            "石家庄", "唐山", "秦皇岛", "邯郸", "邢台", "保定", "张家口", "承德", "沧州", "廊坊", "衡水"
+        ),
+        "山西" to listOf(
+            "太原", "大同", "阳泉", "长治", "晋城", "朔州", "晋中", "运城", "忻州", "临汾", "吕梁"
+        ),
+        "内蒙古" to listOf(
+            "呼和浩特", "包头", "乌海", "赤峰", "通辽", "鄂尔多斯", "呼伦贝尔",
+            "巴彦淖尔", "乌兰察布", "兴安盟", "锡林郭勒", "阿拉善"
+        ),
+        "辽宁" to listOf(
+            "沈阳", "大连", "鞍山", "抚顺", "本溪", "丹东", "锦州", "营口",
+            "阜新", "辽阳", "盘锦", "铁岭", "朝阳", "葫芦岛"
+        ),
+        "吉林" to listOf(
+            "长春", "吉林", "四平", "辽源", "通化", "白山", "松原", "白城", "延边"
+        ),
+        "黑龙江" to listOf(
+            "哈尔滨", "齐齐哈尔", "鸡西", "鹤岗", "双鸭山", "大庆", "伊春",
+            "佳木斯", "七台河", "牡丹江", "黑河", "绥化", "大兴安岭"
+        ),
+        "江苏" to listOf(
+            "南京", "无锡", "徐州", "常州", "苏州", "南通", "连云港",
+            "淮安", "盐城", "扬州", "镇江", "泰州", "宿迁"
+        ),
+        "浙江" to listOf(
+            "杭州", "宁波", "温州", "嘉兴", "湖州", "绍兴", "金华", "衢州", "舟山", "台州", "丽水"
+        ),
+        "安徽" to listOf(
+            "合肥", "芜湖", "蚌埠", "淮南", "马鞍山", "淮北", "铜陵", "安庆",
+            "黄山", "滁州", "阜阳", "宿州", "六安", "亳州", "池州", "宣城"
+        ),
+        "福建" to listOf(
+            "福州", "厦门", "莆田", "三明", "泉州", "漳州", "南平", "龙岩", "宁德"
+        ),
+        "江西" to listOf(
+            "南昌", "景德镇", "萍乡", "九江", "新余", "鹰潭", "赣州", "吉安", "宜春", "抚州", "上饶"
+        ),
+        "山东" to listOf(
+            "济南", "青岛", "淄博", "枣庄", "东营", "烟台", "潍坊", "济宁",
+            "泰安", "威海", "日照", "临沂", "德州", "聊城", "滨州", "菏泽"
+        ),
+        "河南" to listOf(
+            "郑州", "开封", "洛阳", "平顶山", "安阳", "鹤壁", "新乡", "焦作",
+            "濮阳", "许昌", "漯河", "三门峡", "南阳", "商丘", "信阳", "周口", "驻马店", "济源"
+        ),
+        "湖北" to listOf(
+            "武汉", "黄石", "十堰", "宜昌", "襄阳", "鄂州", "荆门", "孝感",
+            "荆州", "黄冈", "咸宁", "随州", "恩施", "仙桃", "潜江", "天门", "神农架"
+        ),
+        "湖南" to listOf(
+            "长沙", "株洲", "湘潭", "衡阳", "邵阳", "岳阳", "常德", "张家界",
+            "益阳", "郴州", "永州", "怀化", "娄底", "湘西"
+        ),
+        "广东" to listOf(
+            "广州", "韶关", "深圳", "珠海", "汕头", "佛山", "江门", "湛江",
+            "茂名", "肇庆", "惠州", "梅州", "汕尾", "河源", "阳江", "清远",
+            "东莞", "中山", "潮州", "揭阳", "云浮"
+        ),
+        "广西" to listOf(
+            "南宁", "柳州", "桂林", "梧州", "北海", "防城港", "钦州",
+            "贵港", "玉林", "百色", "贺州", "河池", "来宾", "崇左"
+        ),
+        "海南" to listOf("海口", "三亚", "三沙", "儋州"),
+        "四川" to listOf(
+            "成都", "自贡", "攀枝花", "泸州", "德阳", "绵阳", "广元", "遂宁",
+            "内江", "乐山", "南充", "眉山", "宜宾", "广安", "达州", "雅安",
+            "巴中", "资阳", "阿坝", "甘孜", "凉山"
+        ),
+        "贵州" to listOf(
+            "贵阳", "六盘水", "遵义", "安顺", "毕节", "铜仁", "黔西南", "黔东南", "黔南"
+        ),
+        "云南" to listOf(
+            "昆明", "曲靖", "玉溪", "保山", "昭通", "丽江", "普洱", "临沧",
+            "楚雄", "红河", "文山", "西双版纳", "大理", "德宏", "怒江", "迪庆"
+        ),
+        "西藏" to listOf("拉萨", "日喀则", "昌都", "林芝", "山南", "那曲", "阿里"),
+        "陕西" to listOf(
+            "西安", "铜川", "宝鸡", "咸阳", "渭南", "延安", "汉中", "榆林", "安康", "商洛"
+        ),
+        "甘肃" to listOf(
+            "兰州", "嘉峪关", "金昌", "白银", "天水", "武威", "张掖",
+            "平凉", "酒泉", "庆阳", "定西", "陇南", "临夏", "甘南"
+        ),
+        "青海" to listOf("西宁", "海东", "海北", "黄南", "海南", "果洛", "玉树", "海西"),
+        "宁夏" to listOf("银川", "石嘴山", "吴忠", "固原", "中卫"),
+        "新疆" to listOf(
+            "乌鲁木齐", "克拉玛依", "吐鲁番", "哈密", "昌吉", "博尔塔拉",
+            "巴音郭楞", "阿克苏", "克孜勒苏", "喀什", "和田", "伊犁",
+            "塔城", "阿勒泰", "石河子"
+        ),
+        "香港" to listOf("香港"),
+        "澳门" to listOf("澳门"),
+        "台湾" to listOf("台北", "新北", "桃园", "台中", "台南", "高雄", "新竹", "基隆", "嘉义")
+    )
 
     /**
      * 解析 BOSS 直聘薪资文本，统一折算为月薪 K (千元/月) 的 [下限, 上限]

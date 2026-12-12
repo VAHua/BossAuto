@@ -1,16 +1,20 @@
 package io.github.vahuaer.bosshelper.ui.screens
 
 import android.widget.Toast
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.vahuaer.bosshelper.BossApplication
 import io.github.vahuaer.bosshelper.data.ConfigRepository
@@ -87,8 +91,10 @@ fun FilterConfigScreen() {
                 OutlinedTextField(
                     value = newProfileName,
                     onValueChange = { newProfileName = it },
-                    label = { Text("方案名称 (例如: Android开发 / Go后端)") },
-                    singleLine = true
+                    label = { Text("方案名称") },
+                    placeholder = { Text("例如：Android开发 / Go后端") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp)
                 )
             },
             confirmButton = {
@@ -119,14 +125,10 @@ fun FilterConfigScreen() {
                             Toast.makeText(context, "方案 [$name] 已保存", Toast.LENGTH_SHORT).show()
                         }
                     }
-                ) {
-                    Text("保存")
-                }
+                ) { Text("保存") }
             },
             dismissButton = {
-                TextButton(onClick = { showProfileDialog = false }) {
-                    Text("取消")
-                }
+                TextButton(onClick = { showProfileDialog = false }) { Text("取消") }
             }
         )
     }
@@ -135,24 +137,44 @@ fun FilterConfigScreen() {
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp)
+            .padding(horizontal = 16.dp, vertical = 18.dp)
     ) {
+        // ---------- 页头 ----------
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.Top
         ) {
-            Text("投递过滤与防风控配置", style = MaterialTheme.typography.headlineSmall)
-            FilledTonalButton(onClick = { showProfileDialog = true }) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "投递规则",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "保存后实时生效，无需重启 BOSS 直聘",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            FilledTonalButton(
+                onClick = { showProfileDialog = true },
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+            ) {
                 Text("存为方案")
             }
         }
 
-        // 多套求职配置快速切换栏
+        // ---------- 已保存方案 ----------
         if (profiles.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(14.dp))
+            Text(
+                text = "快速切换方案",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             Spacer(modifier = Modifier.height(8.dp))
-            Text("点击切换已保存的求职方案：", style = MaterialTheme.typography.labelMedium)
-            Spacer(modifier = Modifier.height(6.dp))
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(profiles) { profile ->
                     AssistChip(
@@ -168,7 +190,7 @@ fun FilterConfigScreen() {
                             minDelayMs = profile.minDelayMs
                             maxDelayMs = profile.maxDelayMs
                             persistCurrentConfig()
-                            Toast.makeText(context, "已切换并生效方案: ${profile.profileName}", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "已切换方案：${profile.profileName}", Toast.LENGTH_SHORT).show()
                         },
                         label = { Text(profile.profileName) }
                     )
@@ -176,125 +198,239 @@ fun FilterConfigScreen() {
             }
         }
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
-        OutlinedTextField(
-            value = includeKeywords,
-            onValueChange = { includeKeywords = it },
-            label = { Text("1. 岗位名称包含词 (留空则不限)") },
-            supportingText = { Text("包含任意一个词才投递；中英文逗号、顿号均可分隔，例如：Android，Kotlin、客户端") },
-            modifier = Modifier.fillMaxWidth()
-        )
-        Spacer(modifier = Modifier.height(10.dp))
-
-        OutlinedTextField(
-            value = excludeKeywords,
-            onValueChange = { excludeKeywords = it },
-            label = { Text("2. 岗位名称排除词") },
-            supportingText = { Text("包含任意一个词立即跳过；支持中英文逗号/顿号，例如：外包，外派、销售") },
-            modifier = Modifier.fillMaxWidth()
-        )
-        Spacer(modifier = Modifier.height(10.dp))
-
-        OutlinedTextField(
-            value = detailExclude,
-            onValueChange = { detailExclude = it },
-            label = { Text("3. 岗位详情排除关键词") },
-            supportingText = { Text("进入详情页后检测正文，包含则跳过并自动返回；支持中英文逗号/顿号") },
-            modifier = Modifier.fillMaxWidth()
-        )
-        Spacer(modifier = Modifier.height(10.dp))
-
-        OutlinedTextField(
-            value = detailInclude,
-            onValueChange = { detailInclude = it },
-            label = { Text("3+. 岗位详情包含关键词 (选填，留空不限)") },
-            supportingText = { Text("要求岗位详情中必须包含任意一个词才投递") },
-            modifier = Modifier.fillMaxWidth()
-        )
-        Spacer(modifier = Modifier.height(10.dp))
-
-        OutlinedTextField(
-            value = targetRegions,
-            onValueChange = { targetRegions = it },
-            label = { Text("4. 岗位所在地区 (留空则不限)") },
-            supportingText = { Text("支持城市或区级模糊匹配；中英文逗号/顿号均可，如：北京，上海、杭州") },
-            modifier = Modifier.fillMaxWidth()
-        )
-        Spacer(modifier = Modifier.height(10.dp))
-
-        Text("5. 薪酬区间匹配 (单位: K/月，单边留空即单边不限)", style = MaterialTheme.typography.titleSmall)
-        Spacer(modifier = Modifier.height(6.dp))
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedTextField(
-                value = minSalary,
-                onValueChange = { minSalary = it.filter { ch -> ch.isDigit() } },
-                label = { Text("薪酬下限 (K)") },
-                placeholder = { Text("不填则不限下限") },
-                modifier = Modifier.weight(1f),
-                singleLine = true
+        // ---------- 1. 岗位名称 ----------
+        SectionCard(
+            number = "1",
+            title = "岗位名称筛选",
+            subtitle = "按标题做第一层过滤，先排除明显不合适的岗位"
+        ) {
+            KeywordField(
+                value = includeKeywords,
+                onValueChange = { includeKeywords = it },
+                label = "包含词",
+                placeholder = "Android, Kotlin, 客户端",
+                hint = "岗位名称包含任意一个词才投递；留空表示不限制"
             )
-            OutlinedTextField(
-                value = maxSalary,
-                onValueChange = { maxSalary = it.filter { ch -> ch.isDigit() } },
-                label = { Text("薪酬上限 (K)") },
-                placeholder = { Text("不填则不限上限") },
-                modifier = Modifier.weight(1f),
-                singleLine = true
+            Spacer(modifier = Modifier.height(12.dp))
+            KeywordField(
+                value = excludeKeywords,
+                onValueChange = { excludeKeywords = it },
+                label = "排除词",
+                placeholder = "外包, 外派, 销售, 客服",
+                hint = "岗位名称命中任意一个词立即跳过"
             )
         }
 
-        Spacer(modifier = Modifier.height(14.dp))
-        Text("安全防封控策略", style = MaterialTheme.typography.titleSmall)
-        Spacer(modifier = Modifier.height(6.dp))
-
-        OutlinedTextField(
-            value = maxDaily,
-            onValueChange = { maxDaily = it.filter { ch -> ch.isDigit() } },
-            label = { Text("每日最大投递上限 (达到后自动暂停)") },
-            supportingText = { Text("BOSS直聘官方每日沟通上限约150个，建议不超过150；达到后会连同官方弹窗一起自动停机") },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true
-        )
-        Spacer(modifier = Modifier.height(10.dp))
-
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedTextField(
-                value = minDelayMs,
-                onValueChange = { minDelayMs = it.filter { ch -> ch.isDigit() } },
-                label = { Text("最小随机间隔 (ms)") },
-                modifier = Modifier.weight(1f),
-                singleLine = true
+        // ---------- 2. 岗位详情 ----------
+        SectionCard(
+            number = "2",
+            title = "岗位详情筛选",
+            subtitle = "打开详情页后校验正文，可过滤“驻场”“外包”等隐蔽信息"
+        ) {
+            KeywordField(
+                value = detailExclude,
+                onValueChange = { detailExclude = it },
+                label = "详情排除关键词",
+                placeholder = "驻场, 外包, 劳务派遣",
+                hint = "详情正文命中任意一个词则跳过并自动返回"
             )
-            OutlinedTextField(
-                value = maxDelayMs,
-                onValueChange = { maxDelayMs = it.filter { ch -> ch.isDigit() } },
-                label = { Text("最大随机间隔 (ms)") },
-                modifier = Modifier.weight(1f),
-                singleLine = true
+            Spacer(modifier = Modifier.height(12.dp))
+            KeywordField(
+                value = detailInclude,
+                onValueChange = { detailInclude = it },
+                label = "详情包含关键词（选填）",
+                placeholder = "Spring, 微服务",
+                hint = "要求详情正文至少包含其中一个词，留空不限制"
             )
+        }
+
+        // ---------- 3. 地区与薪酬 ----------
+        SectionCard(
+            number = "3",
+            title = "地区与薪酬",
+            subtitle = "输入省份会自动匹配下辖城市，例如“四川”可匹配“成都”"
+        ) {
+            KeywordField(
+                value = targetRegions,
+                onValueChange = { targetRegions = it },
+                label = "目标地区",
+                placeholder = "四川, 广东, 杭州",
+                hint = "支持省份 / 城市 / 区级模糊匹配，留空表示不限地区"
+            )
+            Spacer(modifier = Modifier.height(14.dp))
+            Text(
+                text = "薪酬区间（单位 K/月）",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = minSalary,
+                    onValueChange = { minSalary = it.filter { ch -> ch.isDigit() } },
+                    label = { Text("下限") },
+                    placeholder = { Text("不限") },
+                    modifier = Modifier.weight(1f),
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp)
+                )
+                OutlinedTextField(
+                    value = maxSalary,
+                    onValueChange = { maxSalary = it.filter { ch -> ch.isDigit() } },
+                    label = { Text("上限") },
+                    placeholder = { Text("不限") },
+                    modifier = Modifier.weight(1f),
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp)
+                )
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = "只填下限即“下限之上全部”，只填上限即“上限之下全部”",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        // ---------- 4. 安全与节奏 ----------
+        SectionCard(
+            number = "4",
+            title = "安全与节奏",
+            subtitle = "控制操作频率与每日上限，降低账号被风控的概率"
+        ) {
+            OutlinedTextField(
+                value = maxDaily,
+                onValueChange = { maxDaily = it.filter { ch -> ch.isDigit() } },
+                label = { Text("每日最大投递次数") },
+                supportingText = { Text("BOSS 官方每日上限约 150 次，达到后会自动停止") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp)
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = minDelayMs,
+                    onValueChange = { minDelayMs = it.filter { ch -> ch.isDigit() } },
+                    label = { Text("最小间隔 (ms)") },
+                    modifier = Modifier.weight(1f),
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp)
+                )
+                OutlinedTextField(
+                    value = maxDelayMs,
+                    onValueChange = { maxDelayMs = it.filter { ch -> ch.isDigit() } },
+                    label = { Text("最大间隔 (ms)") },
+                    modifier = Modifier.weight(1f),
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp)
+                )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Checkbox(
+                    checked = autoBackAfterGreet,
+                    onCheckedChange = { autoBackAfterGreet = it }
+                )
+                Text(
+                    text = "打完招呼后自动返回列表，继续投递下一个",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(8.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(
-                checked = autoBackAfterGreet,
-                onCheckedChange = { autoBackAfterGreet = it }
-            )
-            Text("点击[立即沟通]进入聊天页后自动返回继续投递下一个")
-        }
-
-        Spacer(modifier = Modifier.height(18.dp))
 
         Button(
             onClick = {
                 persistCurrentConfig()
-                Toast.makeText(context, "配置已保存，BOSS直聘内实时生效！", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "配置已保存，BOSS 直聘内实时生效", Toast.LENGTH_SHORT).show()
             },
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp),
+            shape = RoundedCornerShape(16.dp)
         ) {
-            Text("保存并实时生效配置")
+            Text("保存并实时生效", style = MaterialTheme.typography.titleSmall)
         }
-        Spacer(modifier = Modifier.height(24.dp))
+
+        Spacer(modifier = Modifier.height(28.dp))
     }
+}
+
+@Composable
+private fun SectionCard(
+    number: String,
+    title: String,
+    subtitle: String,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    ElevatedCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.elevatedCardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+        ),
+        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 1.dp)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = number,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(14.dp))
+            content()
+        }
+    }
+    Spacer(modifier = Modifier.height(14.dp))
+}
+
+@Composable
+private fun KeywordField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    placeholder: String,
+    hint: String
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(label) },
+        placeholder = { Text(placeholder) },
+        supportingText = { Text(hint) },
+        modifier = Modifier.fillMaxWidth(),
+        minLines = 2,
+        maxLines = 4,
+        shape = RoundedCornerShape(14.dp)
+    )
 }

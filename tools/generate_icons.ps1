@@ -1,4 +1,4 @@
-Add-Type -AssemblyName System.Drawing
+﻿Add-Type -AssemblyName System.Drawing
 
 $srcPath = "C:\Downloads\boss\design\boss_help.png"
 $resDir  = "C:\Downloads\boss\app\src\main\res"
@@ -110,6 +110,11 @@ foreach ($d in $densities) {
     Save-Legacy $d.launcher (Join-Path $dir "ic_launcher_round.png") $true
     Save-Foreground $d.fg (Join-Path $dir "ic_launcher_foreground.png")
 }
+
+# 关于页展示用位图（避免 painterResource 直接加载 adaptive-icon XML 导致崩溃）
+$aboutDir = "C:\Downloads\boss\app\src\main\res\drawable-nodpi"
+New-Item -ItemType Directory -Force -Path $aboutDir | Out-Null
+Save-Legacy 512 "$aboutDir\ic_about.png" $false
 
 $src.Dispose()
 Write-Output "icons regenerated"

@@ -39,7 +39,7 @@ fun AboutScreen() {
         Spacer(modifier = Modifier.height(12.dp))
 
         Image(
-            painter = painterResource(R.mipmap.ic_launcher),
+            painter = painterResource(R.drawable.ic_about),
             contentDescription = "BOSS Auto",
             modifier = Modifier
                 .size(96.dp)
