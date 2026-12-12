@@ -4,8 +4,12 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.widget.Toast
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -19,6 +23,7 @@ import io.github.vahuaer.bosshelper.BossApplication
 import io.github.vahuaer.bosshelper.data.ConfigRepository
 import io.github.vahuaer.bosshelper.data.entity.DeliveryLogEntity
 import io.github.vahuaer.bosshelper.data.entity.StatsEntity
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -42,6 +47,29 @@ fun DashboardScreen(
         mutableStateOf(ConfigRepository.isFloatWindowEnabled(context))
     }
     var selectedLogFilter by remember { mutableStateOf("ALL") }
+
+    // 模块心跳：每 2 秒刷新一次状态
+    var nowTick by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            nowTick = System.currentTimeMillis()
+            delay(2000)
+        }
+    }
+    val lastHeartbeat = remember(nowTick) { ConfigRepository.getLastHeartbeat(context) }
+    val hookLoaded = remember(nowTick) { ConfigRepository.isHookLoaded(context) }
+    val heartbeatAge = if (lastHeartbeat > 0) nowTick - lastHeartbeat else Long.MAX_VALUE
+    val hookRunning = heartbeatAge < 15_000
+    val hookStatusText = when {
+        hookRunning -> "模块运行中 · 心跳 ${(heartbeatAge / 1000).coerceAtLeast(0)}s 前"
+        hookLoaded -> "模块已加载 · 打开 BOSS 直聘后开始工作"
+        else -> "未检测到模块，请确认 LSPosed 已启用并勾选 BOSS 直聘"
+    }
+    val hookStatusColor = when {
+        hookRunning -> MaterialTheme.colorScheme.primary
+        hookLoaded -> MaterialTheme.colorScheme.tertiary
+        else -> MaterialTheme.colorScheme.error
+    }
 
     val maxDailyLimit = remember {
         prefs.getString(ConfigRepository.KEY_MAX_DAILY, "150")?.toIntOrNull() ?: 150
@@ -106,6 +134,21 @@ fun DashboardScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
 
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .background(hookStatusColor, CircleShape)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = hookStatusText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = hookStatusColor
+                    )
+                }
+
                 Spacer(modifier = Modifier.height(12.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -134,6 +177,33 @@ fun DashboardScreen(
                         }
                     ) {
                         Text("启动 BOSS直聘")
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(
+                        onClick = {
+                            try {
+                                val intent = Intent(
+                                    Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                    Uri.parse("package:com.hpbr.bosszhipin")
+                                )
+                                context.startActivity(intent)
+                            } catch (t: Throwable) {
+                                try {
+                                    context.startActivity(
+                                        Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                                    )
+                                } catch (_: Throwable) {
+                                    Toast.makeText(context, "无法打开电池优化设置", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        }
+                    ) {
+                        Text("为 BOSS 直聘开启后台保活")
                     }
                 }
             }

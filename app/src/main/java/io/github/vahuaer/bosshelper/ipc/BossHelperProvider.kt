@@ -26,6 +26,7 @@ class BossHelperProvider : ContentProvider() {
         const val METHOD_GET_CONFIG = "get_config"
         const val METHOD_SET_RUNNING = "set_running"
         const val METHOD_LOG_AND_STAT = "log_and_stat"
+        const val METHOD_HEARTBEAT = "heartbeat"
         const val METHOD_MARK_DELIVERED = "mark_delivered"
         const val METHOD_CHECK_DELIVERED = "check_delivered"
         const val METHOD_RESET_STATS = "reset_stats"
@@ -77,6 +78,13 @@ class BossHelperProvider : ContentProvider() {
                 reply.putInt("skip_count", stats.skipCount)
                 reply.putInt("fail_count", stats.failCount)
                 reply.putInt("today_success_count", stats.todaySuccessCount)
+            }
+
+            METHOD_HEARTBEAT -> {
+                val loaded = extras?.getBoolean("loaded", true) ?: true
+                ConfigRepository.setHookLoaded(ctx, loaded)
+                ConfigRepository.touchHeartbeat(ctx)
+                reply.putBoolean("ok", true)
             }
 
             METHOD_SET_RUNNING -> {

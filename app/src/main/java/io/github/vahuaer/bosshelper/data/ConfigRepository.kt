@@ -21,6 +21,8 @@ object ConfigRepository {
     const val KEY_MIN_DELAY = "min_delay_ms"
     const val KEY_MAX_DELAY = "max_delay_ms"
     const val KEY_GREETING_BACK = "auto_back_after_greet"
+    const val KEY_HOOK_LOADED = "hook_loaded"
+    const val KEY_LAST_HEARTBEAT = "last_heartbeat"
 
     fun getPrefs(context: Context): SharedPreferences {
         return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
@@ -39,6 +41,20 @@ object ConfigRepository {
     fun setFloatWindowEnabled(context: Context, enabled: Boolean) {
         getPrefs(context).edit().putBoolean(KEY_FLOAT_WINDOW, enabled).apply()
     }
+
+    fun setHookLoaded(context: Context, loaded: Boolean) {
+        getPrefs(context).edit().putBoolean(KEY_HOOK_LOADED, loaded).apply()
+    }
+
+    fun isHookLoaded(context: Context): Boolean =
+        getPrefs(context).getBoolean(KEY_HOOK_LOADED, false)
+
+    fun touchHeartbeat(context: Context) {
+        getPrefs(context).edit().putLong(KEY_LAST_HEARTBEAT, System.currentTimeMillis()).apply()
+    }
+
+    fun getLastHeartbeat(context: Context): Long =
+        getPrefs(context).getLong(KEY_LAST_HEARTBEAT, 0L)
 
     fun loadFilterConfig(context: Context, blackCompanies: List<String>): JobFilterEngine.FilterConfig {
         val prefs = getPrefs(context)

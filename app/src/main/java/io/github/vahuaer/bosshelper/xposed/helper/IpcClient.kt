@@ -69,6 +69,20 @@ object IpcClient {
         }
     }
 
+    fun heartbeat(context: Context, loaded: Boolean = true) {
+        try {
+            val extras = Bundle().apply { putBoolean("loaded", loaded) }
+            context.contentResolver.call(
+                PROVIDER_URI,
+                BossHelperProvider.METHOD_HEARTBEAT,
+                null,
+                extras
+            )
+        } catch (e: Throwable) {
+            XposedBridge.log("BOSS Auto IPC heartbeat error: ${e.message}")
+        }
+    }
+
     fun setRunningState(context: Context, running: Boolean) {
         try {
             val extras = Bundle().apply {

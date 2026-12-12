@@ -69,6 +69,9 @@ object BossHookEngine {
     // 列表扫描时的快速循环延迟覆盖（滚动后加速扫描）
     private var stepDelayOverride: Long? = null
 
+    // 模块心跳（供控制端检测模块是否正常运行）
+    private var lastHeartbeatAt = 0L
+
     // 官方上限提示 & 每日上限只提示一次，避免日志刷屏
     private var limitStopNotified = false
 
@@ -121,6 +124,7 @@ object BossHookEngine {
     }
 
     private fun syncConfigFromProvider(activity: Activity) {
+        IpcClient.heartbeat(activity, true)
         val snapshot = IpcClient.fetchSnapshot(activity) ?: return
         isAutoRunning = snapshot.autoEnabled
         deliveredJobKeys.addAll(snapshot.deliveredKeys)
@@ -167,6 +171,13 @@ object BossHookEngine {
         )
     }
 
+    private fun sendHeartbeat(activity: Activity) {
+        val now = System.currentTimeMillis()
+        if (now - lastHeartbeatAt < 5000L) return
+        lastHeartbeatAt = now
+        IpcClient.heartbeat(activity, true)
+    }
+
     private fun ensureLoopRunning() {
         if (isLoopScheduled) return
         isLoopScheduled = true
@@ -179,6 +190,7 @@ object BossHookEngine {
             try {
                 val activity = topActivityRef?.get()
                 if (activity != null && !activity.isFinishing && !activity.isDestroyed) {
+                    sendHeartbeat(activity)
                     IpcClient.fetchSnapshot(activity)?.let { snapshot ->
                         isAutoRunning = snapshot.autoEnabled
                         deliveredJobKeys.addAll(snapshot.deliveredKeys)
