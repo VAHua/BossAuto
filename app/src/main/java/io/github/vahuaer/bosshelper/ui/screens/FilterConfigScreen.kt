@@ -67,6 +67,9 @@ fun FilterConfigScreen() {
     var fastMode by remember {
         mutableStateOf(prefs.getBoolean(ConfigRepository.KEY_FAST_MODE, true))
     }
+    var networkProbe by remember {
+        mutableStateOf(prefs.getBoolean(ConfigRepository.KEY_NETWORK_PROBE, false))
+    }
     var selectedStatuses by remember {
         mutableStateOf(
             ConfigRepository.splitKeywords(
@@ -93,6 +96,7 @@ fun FilterConfigScreen() {
             .putString(ConfigRepository.KEY_MAX_DELAY, maxDelayMs)
             .putString(ConfigRepository.KEY_RECRUITER_STATUS, selectedStatuses.joinToString(","))
             .putBoolean(ConfigRepository.KEY_FAST_MODE, fastMode)
+            .putBoolean(ConfigRepository.KEY_NETWORK_PROBE, networkProbe)
             .putBoolean(ConfigRepository.KEY_GREETING_BACK, autoBackAfterGreet)
             .apply()
     }
@@ -436,6 +440,28 @@ fun FilterConfigScreen() {
                 Switch(
                     checked = fastMode,
                     onCheckedChange = { fastMode = it }
+                )
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "网络请求探针（L2 调试）",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text(
+                        text = "开启后会记录与沟通相关的请求 URL / 表单，用于后续后端直连适配；正常使用请关闭",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = networkProbe,
+                    onCheckedChange = { networkProbe = it }
                 )
             }
 

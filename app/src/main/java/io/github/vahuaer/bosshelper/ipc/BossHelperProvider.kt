@@ -70,6 +70,7 @@ class BossHelperProvider : ContentProvider() {
                 reply.putString("max_delay_ms", prefs.getString(ConfigRepository.KEY_MAX_DELAY, "5000") ?: "5000")
                 reply.putBoolean("auto_back_after_greet", prefs.getBoolean(ConfigRepository.KEY_GREETING_BACK, true))
                 reply.putBoolean("fast_mode", prefs.getBoolean(ConfigRepository.KEY_FAST_MODE, true))
+                reply.putBoolean("network_probe", prefs.getBoolean(ConfigRepository.KEY_NETWORK_PROBE, false))
                 reply.putStringArrayList("black_companies", ArrayList(blackCompanies))
                 reply.putStringArrayList("delivered_keys", ArrayList(deliveredKeys))
 

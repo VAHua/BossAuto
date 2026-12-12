@@ -66,7 +66,7 @@ fun AboutScreen() {
                 Text("作者", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "by.酷安：苏格拉没有底寻雾启事",
+                    text = "by.酷安：苏格拉没有底寻雾启示",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )

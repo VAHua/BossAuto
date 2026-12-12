@@ -62,6 +62,73 @@ object ScrollHelper {
     }
 
     /**
+     * 回到列表顶部（预加载完成后从顶部开始筛选）。
+     */
+    fun scrollListToTop(root: View): Boolean {
+        val target = findVerticalScrollableView(root)
+        if (target == null) {
+            XposedBridge.log("$TAG scrollListToTop: no scrollable container")
+            return false
+        }
+
+        // 策略 1：LayoutManager.scrollToPosition(0)
+        try {
+            val layoutManager = invokeNoArg(target, "getLayoutManager")
+            if (layoutManager != null) {
+                val method = layoutManager.javaClass.methods.firstOrNull {
+                    it.name == "scrollToPosition" &&
+                        it.parameterTypes.size == 1 &&
+                        it.parameterTypes[0] == Int::class.javaPrimitiveType
+                }
+                method?.invoke(layoutManager, 0)
+            }
+        } catch (t: Throwable) {
+            XposedBridge.log("$TAG scrollToPosition(lm) failed: ${t.message}")
+        }
+
+        // 策略 2：RecyclerView.scrollToPosition(0)
+        try {
+            val method = target.javaClass.methods.firstOrNull {
+                it.name == "scrollToPosition" &&
+                    it.parameterTypes.size == 1 &&
+                    it.parameterTypes[0] == Int::class.javaPrimitiveType
+            }
+            method?.invoke(target, 0)
+        } catch (t: Throwable) {
+            XposedBridge.log("$TAG scrollToPosition(rv) failed: ${t.message}")
+        }
+
+        // 策略 3：大步长向上滚动兜底
+        try {
+            target.scrollBy(0, -Math.abs(target.height * 40))
+        } catch (t: Throwable) {
+            XposedBridge.log("$TAG scrollBy(-) failed: ${t.message}")
+        }
+
+        XposedBridge.log("$TAG scrollListToTop executed, offset=${safeOffset(target)}")
+        return true
+    }
+
+    private fun invokeNoArg(target: Any, name: String): Any? {
+        try {
+            var clazz: Class<*>? = target.javaClass
+            while (clazz != null) {
+                val method = clazz.declaredMethods.firstOrNull {
+                    it.name == name && it.parameterTypes.isEmpty()
+                }
+                if (method != null) {
+                    method.isAccessible = true
+                    return method.invoke(target)
+                }
+                clazz = clazz.superclass
+            }
+        } catch (t: Throwable) {
+            // ignore
+        }
+        return null
+    }
+
+    /**
      * 触底强刷：fling + 多次高速上滑
      */
     private fun triggerLoadMore(target: View) {

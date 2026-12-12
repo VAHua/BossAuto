@@ -18,6 +18,7 @@ import io.github.vahuaer.bosshelper.xposed.helper.AntiBanHelper
 import io.github.vahuaer.bosshelper.xposed.helper.InAppFloatingOverlay
 import io.github.vahuaer.bosshelper.xposed.helper.IpcClient
 import io.github.vahuaer.bosshelper.xposed.helper.JobFilterEngine
+import io.github.vahuaer.bosshelper.xposed.helper.NetworkProbe
 import io.github.vahuaer.bosshelper.xposed.helper.ScrollHelper
 import java.lang.ref.WeakReference
 import java.util.Collections
@@ -73,6 +74,16 @@ object BossHookEngine {
     // 模块心跳（供控制端检测模块是否正常运行）
     private var lastHeartbeatAt = 0L
 
+    // 预加载阶段：先滚到列表底部，再回到顶部开始筛选
+    private enum class PreloadStage { IDLE, SCROLL_DOWN, SCROLL_UP }
+    private var preloadStage = PreloadStage.IDLE
+    private var preloadScreens = 0
+    private var preloadBottomHits = 0
+    private var preloadDone = false
+    private var lastAutoEnabled = false
+
+    private const val MAX_PRELOAD_SCREENS = 30
+
     // 官方上限提示 & 每日上限只提示一次，避免日志刷屏
     private var limitStopNotified = false
 
@@ -127,6 +138,7 @@ object BossHookEngine {
     private fun syncConfigFromProvider(activity: Activity) {
         IpcClient.heartbeat(activity, true)
         val snapshot = IpcClient.fetchSnapshot(activity) ?: return
+        NetworkProbe.enabled = snapshot.networkProbeEnabled
         isAutoRunning = snapshot.autoEnabled
         deliveredJobKeys.addAll(snapshot.deliveredKeys)
         statScan = snapshot.scanCount
@@ -193,6 +205,16 @@ object BossHookEngine {
                 if (activity != null && !activity.isFinishing && !activity.isDestroyed) {
                     sendHeartbeat(activity)
                     IpcClient.fetchSnapshot(activity)?.let { snapshot ->
+                        // 用户从暂停切到运行时，重新执行一次“到底再回顶”的预加载
+                        if (snapshot.autoEnabled && !lastAutoEnabled) {
+                            preloadDone = false
+                            preloadStage = PreloadStage.IDLE
+                            preloadScreens = 0
+                            preloadBottomHits = 0
+                        }
+                        lastAutoEnabled = snapshot.autoEnabled
+                        NetworkProbe.enabled = snapshot.networkProbeEnabled
+
                         isAutoRunning = snapshot.autoEnabled
                         deliveredJobKeys.addAll(snapshot.deliveredKeys)
                         statScan = snapshot.scanCount
@@ -489,6 +511,12 @@ object BossHookEngine {
         rootView: View,
         config: JobFilterEngine.FilterConfig
     ) {
+        // 预加载：先把列表滚到底部，再回到顶部，然后才开始筛选投递
+        if (!preloadDone) {
+            handlePreload(activity, rootView)
+            return
+        }
+
         // 极速模式：直接从 Adapter 数据源读取职位，并尝试直接沟通
         if (config.fastMode && tryFastMode(activity, rootView, config)) {
             return
@@ -596,6 +624,84 @@ object BossHookEngine {
         XposedBridge.log("BOSS Auto: Screen scanned ($scannedCount/${cards.size}), now scrolling down.")
 
         applyScrollOutcome(ScrollHelper.scrollListDown(rootView))
+    }
+
+    /**
+     * 预加载：先一直下拉到列表底部，再回到顶部，之后才进入筛选投递阶段。
+     */
+    private fun handlePreload(activity: Activity, rootView: View) {
+        when (preloadStage) {
+            PreloadStage.IDLE -> {
+                preloadStage = PreloadStage.SCROLL_DOWN
+                preloadScreens = 0
+                preloadBottomHits = 0
+                currentStatusHint = "预加载岗位：正在滚动到列表底部..."
+                recordEvent(
+                    activity,
+                    type = "INFO",
+                    message = "开始预加载岗位：先滚动到列表底部，再回到顶部开始筛选"
+                )
+                stepDelayOverride = 300L
+                updateOverlay(activity, true)
+            }
+
+            PreloadStage.SCROLL_DOWN -> {
+                val outcome = ScrollHelper.scrollListDown(rootView)
+                preloadScreens++
+                when (outcome) {
+                    ScrollHelper.Outcome.MOVED -> {
+                        preloadBottomHits = 0
+                        currentStatusHint = "预加载岗位中：第 $preloadScreens 屏"
+                        stepDelayOverride = 300L + kotlin.random.Random.nextLong(0L, 150L)
+                        if (preloadScreens % 5 == 0) {
+                            recordEvent(
+                                activity,
+                                type = "INFO",
+                                message = "预加载进度：已加载 $preloadScreens 屏岗位"
+                            )
+                        }
+                    }
+
+                    ScrollHelper.Outcome.AT_BOTTOM -> {
+                        preloadBottomHits++
+                        if (preloadBottomHits >= 2 || preloadScreens >= MAX_PRELOAD_SCREENS) {
+                            preloadStage = PreloadStage.SCROLL_UP
+                            currentStatusHint = "已到底部（$preloadScreens 屏），正在回到顶部..."
+                            recordEvent(
+                                activity,
+                                type = "INFO",
+                                message = "已加载到列表底部（$preloadScreens 屏），正在返回顶部..."
+                            )
+                            ScrollHelper.scrollListToTop(rootView)
+                            stepDelayOverride = 800L
+                        } else {
+                            currentStatusHint = "到达底部，等待加载更多..."
+                            stepDelayOverride = 1000L
+                        }
+                    }
+
+                    ScrollHelper.Outcome.NO_TARGET -> {
+                        preloadStage = PreloadStage.SCROLL_UP
+                        currentStatusHint = "未找到可滚动列表，准备开始筛选..."
+                        stepDelayOverride = 800L
+                    }
+                }
+                updateOverlay(activity, true)
+            }
+
+            PreloadStage.SCROLL_UP -> {
+                preloadDone = true
+                preloadStage = PreloadStage.IDLE
+                currentStatusHint = "预加载完成，开始筛选投递"
+                recordEvent(
+                    activity,
+                    type = "INFO",
+                    message = "预加载完成：共加载 $preloadScreens 屏岗位，已回到顶部，开始筛选投递"
+                )
+                stepDelayOverride = 600L
+                updateOverlay(activity, true)
+            }
+        }
     }
 
     /**

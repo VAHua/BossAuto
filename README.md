@@ -18,7 +18,7 @@
 
 ---
 
-> 作者：**by.酷安：苏格拉没有底寻雾启事**
+> 作者：**by.酷安：苏格拉没有底寻雾启示**
 > 包名：`io.github.vahuaer.bosshelper`
 > 仓库：https://github.com/VAHua/BossAuto
 
@@ -133,7 +133,7 @@ app/src/main/java/io/github/vahuaer/bosshelper/
 - **AndroidX / Jetpack Compose / Material Components for Android** —— Google，Apache License 2.0。控制端界面与 Material 3 设计体系。
 - **Room Persistence Library** —— Google，Apache License 2.0。本地日志、统计、黑名单与去重数据存储。
 - **Kotlin / Kotlin Coroutines** —— JetBrains，Apache License 2.0。
-- 图标设计：作者 **苏格拉没有底寻雾启事** 原创设计。
+- 图标设计：作者 **苏格拉没有底寻雾启示** 原创设计。
 
 ## ⚠️ 免责声明
 

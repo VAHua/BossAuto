@@ -2,7 +2,7 @@
 
 BOSS 直聘全自动投递简历的 LSPosed / Xposed 模块，控制端采用 Material 3 设计。
 
-- 作者：**by.酷安：苏格拉没有底寻雾启事**
+- 作者：**by.酷安：苏格拉没有底寻雾启示**
 - 源码：https://github.com/VAHua/BossAuto
 - 作用域：`com.hpbr.bosszhipin`
 - 环境：Android 8.0+ / LSPosed（或 Xposed）/ BOSS 直聘

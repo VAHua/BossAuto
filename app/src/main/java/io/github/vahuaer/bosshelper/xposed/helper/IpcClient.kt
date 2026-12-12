@@ -13,6 +13,7 @@ object IpcClient {
     data class RemoteSnapshot(
         val autoEnabled: Boolean,
         val floatWindowEnabled: Boolean,
+        val networkProbeEnabled: Boolean,
         val filterConfig: JobFilterEngine.FilterConfig,
         val deliveredKeys: Set<String>,
         val scanCount: Int,
@@ -55,6 +56,7 @@ object IpcClient {
             RemoteSnapshot(
                 autoEnabled = bundle.getBoolean("auto_enabled", false),
                 floatWindowEnabled = bundle.getBoolean("float_window_enabled", true),
+                networkProbeEnabled = bundle.getBoolean("network_probe", false),
                 filterConfig = config,
                 deliveredKeys = deliveredKeys,
                 scanCount = bundle.getInt("scan_count", 0),

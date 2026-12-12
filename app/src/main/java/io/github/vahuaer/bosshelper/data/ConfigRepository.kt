@@ -24,6 +24,7 @@ object ConfigRepository {
     const val KEY_HOOK_LOADED = "hook_loaded"
     const val KEY_LAST_HEARTBEAT = "last_heartbeat"
     const val KEY_FAST_MODE = "fast_mode"
+    const val KEY_NETWORK_PROBE = "network_probe"
 
     fun getPrefs(context: Context): SharedPreferences {
         return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
