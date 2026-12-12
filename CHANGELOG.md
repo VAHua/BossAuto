@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.2.6] - 2026-12-12
+
+### 修复
+- 网络探针抓不到日志的问题：
+  - 同时 Hook `RealCall.execute/enqueue`、`OkHttpClient.newCall`、`RealInterceptorChain.proceed`、`Request.Builder.build`、`java.net.URL.openConnection` 多个层级
+  - 抓取范围放宽为「URL 含关键字」或「发往 zhipin 域名的所有 POST 请求」
+  - 探针开启时立即在日志输出安装结果（已挂载哪些 Hook / 是否未找到 OkHttp）
+  - 增加去重节流，避免刷屏
+- 极速模式、网络探针、自动返回三个开关改为**即时保存**，不需要再点保存按钮
+
+### 说明
+- 如果日志提示「未找到 OkHttp 类」，说明该 BOSS 版本对网络库做了混淆或使用了其他网络栈，需要按版本进一步适配
+
 ## [1.2.5] - 2026-12-12
 
 ### 新增

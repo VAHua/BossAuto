@@ -439,7 +439,10 @@ fun FilterConfigScreen() {
                 }
                 Switch(
                     checked = fastMode,
-                    onCheckedChange = { fastMode = it }
+                    onCheckedChange = {
+                        fastMode = it
+                        prefs.edit().putBoolean(ConfigRepository.KEY_FAST_MODE, it).apply()
+                    }
                 )
             }
 
@@ -461,7 +464,10 @@ fun FilterConfigScreen() {
                 }
                 Switch(
                     checked = networkProbe,
-                    onCheckedChange = { networkProbe = it }
+                    onCheckedChange = {
+                        networkProbe = it
+                        prefs.edit().putBoolean(ConfigRepository.KEY_NETWORK_PROBE, it).apply()
+                    }
                 )
             }
 
@@ -472,7 +478,10 @@ fun FilterConfigScreen() {
             ) {
                 Checkbox(
                     checked = autoBackAfterGreet,
-                    onCheckedChange = { autoBackAfterGreet = it }
+                    onCheckedChange = {
+                        autoBackAfterGreet = it
+                        prefs.edit().putBoolean(ConfigRepository.KEY_GREETING_BACK, it).apply()
+                    }
                 )
                 Text(
                     text = "打完招呼后自动返回列表，继续投递下一个",
