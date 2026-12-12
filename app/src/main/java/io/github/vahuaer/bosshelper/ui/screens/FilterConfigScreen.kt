@@ -70,6 +70,9 @@ fun FilterConfigScreen() {
     var directApply by remember {
         mutableStateOf(prefs.getBoolean(ConfigRepository.KEY_DIRECT_APPLY, false))
     }
+    var customGreeting by remember {
+        mutableStateOf(prefs.getString(ConfigRepository.KEY_CUSTOM_GREETING, "") ?: "")
+    }
     var networkProbe by remember {
         mutableStateOf(prefs.getBoolean(ConfigRepository.KEY_NETWORK_PROBE, false))
     }
@@ -100,6 +103,7 @@ fun FilterConfigScreen() {
             .putString(ConfigRepository.KEY_RECRUITER_STATUS, selectedStatuses.joinToString(","))
             .putBoolean(ConfigRepository.KEY_FAST_MODE, fastMode)
             .putBoolean(ConfigRepository.KEY_DIRECT_APPLY, directApply)
+            .putString(ConfigRepository.KEY_CUSTOM_GREETING, customGreeting)
             .putBoolean(ConfigRepository.KEY_NETWORK_PROBE, networkProbe)
             .putBoolean(ConfigRepository.KEY_GREETING_BACK, autoBackAfterGreet)
             .apply()
@@ -474,6 +478,21 @@ fun FilterConfigScreen() {
                     }
                 )
             }
+
+            Spacer(modifier = Modifier.height(10.dp))
+            OutlinedTextField(
+                value = customGreeting,
+                onValueChange = {
+                    customGreeting = it
+                    prefs.edit().putString(ConfigRepository.KEY_CUSTOM_GREETING, it).apply()
+                },
+                label = { Text("自定义招呼语（选填）") },
+                supportingText = { Text("留空则使用岗位卡片 / BOSS 设置里的招呼语；填写后会强制用于后端直投") },
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 2,
+                maxLines = 4,
+                shape = RoundedCornerShape(14.dp)
+            )
 
             Spacer(modifier = Modifier.height(6.dp))
             Row(

@@ -25,7 +25,8 @@ object JobFilterEngine {
         val maxDelayMs: Long = 5000L,               // 最大随机延迟
         val autoBackAfterGreet: Boolean = true,     // 沟通后自动返回
         val fastMode: Boolean = true,               // 极速模式：Adapter 数据直读 + 直接沟通
-        val directApply: Boolean = false            // 后端直投（调用 BOSS 内部加好友接口）
+        val directApply: Boolean = false,           // 后端直投（调用 BOSS 内部加好友接口）
+        val customGreeting: String = ""             // 自定义招呼语（留空则使用岗位卡片/BOSS 设置）
     )
 
     /**

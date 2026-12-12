@@ -31,6 +31,7 @@ object DirectApplyHelper {
     fun apply(
         activity: Activity,
         job: AdapterDataExtractor.RawJob,
+        greeting: String = "",
         onResult: (Boolean, String) -> Unit
     ): Result {
         if (job.friendId.isBlank() || job.jobId.isBlank() || job.securityId.isBlank()) {
@@ -61,6 +62,9 @@ object DirectApplyHelper {
             callSetter(params, "setLid", job.lid)
             callSetter(params, "setFriendSource", job.friendSource)
             callSetter(params, "setApplyJobDirectly", 1)
+            if (greeting.isNotBlank()) {
+                callSetter(params, "setGreet", greeting)
+            }
 
             val proxy = Proxy.newProxyInstance(
                 classLoader,

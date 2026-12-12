@@ -51,7 +51,8 @@ object IpcClient {
                 maxDelayMs = bundle.getString("max_delay_ms", "5000")?.trim()?.toLongOrNull() ?: 5000L,
                 autoBackAfterGreet = bundle.getBoolean("auto_back_after_greet", true),
                 fastMode = bundle.getBoolean("fast_mode", true),
-                directApply = bundle.getBoolean("direct_apply", false)
+                directApply = bundle.getBoolean("direct_apply", false),
+                customGreeting = bundle.getString("custom_greeting", "") ?: ""
             )
 
             RemoteSnapshot(

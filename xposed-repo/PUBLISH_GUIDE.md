@@ -38,10 +38,10 @@
 Tag 必须严格为 **`{versionCode}-{versionName}`**，当前版本是：
 
 ```
-15-1.3.2
+16-1.3.3
 ```
 
-在 Releases 中创建该 Tag，上传 `BOSS_Auto_v1.3.2.apk`，填写更新日志后发布。
+在 Releases 中创建该 Tag，上传 `BOSS_Auto_v1.3.3.apk`，填写更新日志后发布。
 机器人会自动抓取并更新模块列表（约 3 个工作日）。
 
 > 注意：只修改已发布 Release 的 APK 附件不会触发更新，必须新建 Release 或修改 Release 内容。

@@ -943,7 +943,8 @@ object BossHookEngine {
                 val callbackCompany = company
                 val callbackSalary = job.salary
                 val callbackRegion = region
-                val result = DirectApplyHelper.apply(activity, job) { success, message ->
+                val greeting = config.customGreeting.ifBlank { job.greetingText }
+                val result = DirectApplyHelper.apply(activity, job, greeting = greeting) { success, message ->
                     directApplyInFlight = false
                     if (success) {
                         deliveredJobKeys.add(callbackJobKey)
@@ -974,12 +975,17 @@ object BossHookEngine {
                     directApplyInFlight = true
                     directApplyStartedAt = System.currentTimeMillis()
                     currentStatusHint = "后端直投: ${job.jobTitle}"
+                    val greetingDesc = if (greeting.isNotBlank()) {
+                        " | 招呼语=${greeting.take(20)}"
+                    } else {
+                        " | 招呼语=默认"
+                    }
+                    val detailDesc = if (detailSkipped) "（无详情文本，已跳过详情词校验）" else ""
                     recordEvent(
                         activity,
                         type = "INFO",
                         message = "后端直投已提交：${job.jobTitle} | $company | ${job.salary} | " +
-                            "bossId=${job.friendId} jobId=${job.jobId}" +
-                            if (detailSkipped) "（无详情文本，已跳过详情词校验）" else "",
+                            "bossId=${job.friendId} jobId=${job.jobId}" + greetingDesc + detailDesc,
                         deltaScan = 1,
                         deltaMatch = 1
                     )

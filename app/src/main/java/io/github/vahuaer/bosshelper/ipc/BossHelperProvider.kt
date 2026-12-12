@@ -71,6 +71,7 @@ class BossHelperProvider : ContentProvider() {
                 reply.putBoolean("auto_back_after_greet", prefs.getBoolean(ConfigRepository.KEY_GREETING_BACK, true))
                 reply.putBoolean("fast_mode", prefs.getBoolean(ConfigRepository.KEY_FAST_MODE, true))
                 reply.putBoolean("direct_apply", prefs.getBoolean(ConfigRepository.KEY_DIRECT_APPLY, false))
+                reply.putString("custom_greeting", prefs.getString(ConfigRepository.KEY_CUSTOM_GREETING, "") ?: "")
                 reply.putBoolean("network_probe", prefs.getBoolean(ConfigRepository.KEY_NETWORK_PROBE, false))
                 reply.putStringArrayList("black_companies", ArrayList(blackCompanies))
                 reply.putStringArrayList("delivered_keys", ArrayList(deliveredKeys))

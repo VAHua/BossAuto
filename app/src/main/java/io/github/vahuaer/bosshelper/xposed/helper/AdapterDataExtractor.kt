@@ -31,6 +31,7 @@ object AdapterDataExtractor {
         val communicateText: String,
         val bossName: String,
         val detailText: String,
+        val greetingText: String,
         val itemView: View?
     )
 
@@ -113,6 +114,8 @@ object AdapterDataExtractor {
                     fields,
                     listOf("postDescription", "jobPreviewDesc", "jobDescription", "jobDescText")
                 )
+                // ServerJobCardBean.greeting 是 ServerGreeBean，content 为招呼语内容
+                val greetingText = objectStringField(fields["greeting"], "content")
 
                 result.add(
                     RawJob(
@@ -133,6 +136,7 @@ object AdapterDataExtractor {
                         communicateText = communicateText,
                         bossName = bossName,
                         detailText = detailText,
+                        greetingText = greetingText,
                         itemView = findViewByPosition(recyclerView, layoutManager, index)
                     )
                 )
@@ -289,6 +293,16 @@ object AdapterDataExtractor {
         if (value is String || value is Number || value is Boolean || value is Char) return false
         if (value is Collection<*> || value is Map<*, *>) return false
         return value.javaClass.name.startsWith("com.hpbr")
+    }
+
+    private fun objectStringField(obj: Any?, fieldName: String): String {
+        if (obj == null) return ""
+        return try {
+            val field = obj.javaClass.getField(fieldName)
+            (field.get(obj) as? String)?.trim() ?: ""
+        } catch (t: Throwable) {
+            ""
+        }
     }
 
     private fun pickString(
