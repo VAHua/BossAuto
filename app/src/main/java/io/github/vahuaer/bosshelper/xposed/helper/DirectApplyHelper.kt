@@ -61,14 +61,17 @@ object DirectApplyHelper {
             callSetter(params, "setExpectId", job.expectId)
             callSetter(params, "setLid", job.lid)
             callSetter(params, "setFriendSource", job.friendSource)
-            callSetter(params, "setApplyJobDirectly", 1)
+            // 先置 0：避免服务端因“直投”标志强制发送固定默认招呼语
+            callSetter(params, "setApplyJobDirectly", 0)
             if (greeting.isNotBlank()) {
+                // geek 侧实际使用 GeekCreateFriendRequest.greeting，boss 侧才是 greet
+                callSetter(params, "setGreeting", greeting)
                 callSetter(params, "setGreet", greeting)
                 XposedBridge.log(
-                    "BOSS Auto [Direct] setGreet length=${greeting.length} value=${greeting.take(80)}"
+                    "BOSS Auto [Direct] setGreeting length=${greeting.length} value=${greeting.take(80)}"
                 )
             } else {
-                XposedBridge.log("BOSS Auto [Direct] setGreet skipped: greeting is blank")
+                XposedBridge.log("BOSS Auto [Direct] setGreeting skipped: greeting is blank")
             }
 
             val proxy = Proxy.newProxyInstance(
