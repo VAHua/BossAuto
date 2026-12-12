@@ -308,6 +308,8 @@ object BossHookEngine {
                             preloadStage = PreloadStage.IDLE
                             preloadScreens = 0
                             preloadBottomHits = 0
+                            // 每次启动时以控制端统计为准，避免本地旧值阻止运行
+                            statTodaySuccess = snapshot.todaySuccessCount
                             acquireWakeLock(activity)
                         }
                         if (!snapshot.autoEnabled && wasAutoEnabled) {
@@ -332,7 +334,8 @@ object BossHookEngine {
                         statSuccess = snapshot.successCount
                         statSkip = snapshot.skipCount
                         statFail = snapshot.failCount
-                        statTodaySuccess = snapshot.todaySuccessCount
+                        // 只增不减，避免异步回写滞后把本地计数覆盖小
+                        statTodaySuccess = maxOf(statTodaySuccess, snapshot.todaySuccessCount)
 
                         updateOverlay(activity, snapshot.floatWindowEnabled)
 

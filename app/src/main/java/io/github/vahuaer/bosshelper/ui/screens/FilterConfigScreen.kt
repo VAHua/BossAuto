@@ -89,6 +89,7 @@ fun FilterConfigScreen() {
     var showProfileDialog by remember { mutableStateOf(false) }
 
     fun persistCurrentConfig() {
+        // 使用 commit 确保退出/切后台前配置真正落盘
         prefs.edit()
             .putString(ConfigRepository.KEY_INCLUDE_KEYWORDS, includeKeywords)
             .putString(ConfigRepository.KEY_EXCLUDE_KEYWORDS, excludeKeywords)
@@ -106,7 +107,7 @@ fun FilterConfigScreen() {
             .putString(ConfigRepository.KEY_CUSTOM_GREETING, customGreeting)
             .putBoolean(ConfigRepository.KEY_NETWORK_PROBE, networkProbe)
             .putBoolean(ConfigRepository.KEY_GREETING_BACK, autoBackAfterGreet)
-            .apply()
+            .commit()
     }
 
     if (showProfileDialog) {
@@ -484,7 +485,8 @@ fun FilterConfigScreen() {
                 value = customGreeting,
                 onValueChange = {
                     customGreeting = it
-                    prefs.edit().putString(ConfigRepository.KEY_CUSTOM_GREETING, it).apply()
+                    // 招呼语比较关键，使用 commit 立即落盘，避免进程被杀丢失
+                    prefs.edit().putString(ConfigRepository.KEY_CUSTOM_GREETING, it).commit()
                 },
                 label = { Text("自定义招呼语（选填）") },
                 supportingText = { Text("留空则使用岗位卡片 / BOSS 设置里的招呼语；填写后会强制用于后端直投") },

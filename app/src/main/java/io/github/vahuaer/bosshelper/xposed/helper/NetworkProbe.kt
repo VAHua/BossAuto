@@ -24,7 +24,7 @@ object NetworkProbe {
     private const val TAG = "BOSS Auto [Net]"
 
     private val KEYWORDS = listOf(
-        "chat", "greet", "communicate", "apply", "deliver", "sendmsg", "send", "message"
+        "chat", "greet", "communicate", "apply", "deliver", "sendmsg", "send", "message", "friend"
     )
 
     private val ANALYTICS_HOSTS = listOf(

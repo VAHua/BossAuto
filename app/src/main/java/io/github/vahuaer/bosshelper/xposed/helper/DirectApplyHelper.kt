@@ -64,6 +64,11 @@ object DirectApplyHelper {
             callSetter(params, "setApplyJobDirectly", 1)
             if (greeting.isNotBlank()) {
                 callSetter(params, "setGreet", greeting)
+                XposedBridge.log(
+                    "BOSS Auto [Direct] setGreet length=${greeting.length} value=${greeting.take(80)}"
+                )
+            } else {
+                XposedBridge.log("BOSS Auto [Direct] setGreet skipped: greeting is blank")
             }
 
             val proxy = Proxy.newProxyInstance(
