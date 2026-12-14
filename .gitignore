@@ -21,6 +21,7 @@ Thumbs.db
 # 构建产物
 *.apk
 *.aab
+dist/
 
 # 本地反编译/分析产物（含目标 App 版权代码，禁止提交）
 jadx_out/

@@ -21,16 +21,16 @@ import java.util.Locale
 class BossHelperProvider : ContentProvider() {
 
     companion object {
-        const val AUTHORITY = "io.github.vahuaer.bosshelper.provider"
-        val BASE_URI: Uri = Uri.parse("content://$AUTHORITY")
+        const val AUTHORITY = IpcContract.AUTHORITY
+        val BASE_URI: Uri = IpcContract.BASE_URI
 
-        const val METHOD_GET_CONFIG = "get_config"
-        const val METHOD_SET_RUNNING = "set_running"
-        const val METHOD_LOG_AND_STAT = "log_and_stat"
-        const val METHOD_HEARTBEAT = "heartbeat"
-        const val METHOD_MARK_DELIVERED = "mark_delivered"
-        const val METHOD_CHECK_DELIVERED = "check_delivered"
-        const val METHOD_RESET_STATS = "reset_stats"
+        const val METHOD_GET_CONFIG = IpcContract.METHOD_GET_CONFIG
+        const val METHOD_SET_RUNNING = IpcContract.METHOD_SET_RUNNING
+        const val METHOD_LOG_AND_STAT = IpcContract.METHOD_LOG_AND_STAT
+        const val METHOD_HEARTBEAT = IpcContract.METHOD_HEARTBEAT
+        const val METHOD_MARK_DELIVERED = IpcContract.METHOD_MARK_DELIVERED
+        const val METHOD_CHECK_DELIVERED = IpcContract.METHOD_CHECK_DELIVERED
+        const val METHOD_RESET_STATS = IpcContract.METHOD_RESET_STATS
 
         private const val CODE_CONFIG = 1
         private val uriMatcher = UriMatcher(UriMatcher.NO_MATCH).apply {

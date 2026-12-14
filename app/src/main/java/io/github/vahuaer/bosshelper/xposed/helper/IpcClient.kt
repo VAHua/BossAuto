@@ -5,11 +5,11 @@ import android.net.Uri
 import android.os.Bundle
 import de.robv.android.xposed.XposedBridge
 import io.github.vahuaer.bosshelper.data.ConfigRepository
-import io.github.vahuaer.bosshelper.ipc.BossHelperProvider
+import io.github.vahuaer.bosshelper.ipc.IpcContract
 import java.util.concurrent.Executors
 
 object IpcClient {
-    private val PROVIDER_URI: Uri = Uri.parse("content://${BossHelperProvider.AUTHORITY}")
+    private val PROVIDER_URI: Uri = Uri.parse("content://${IpcContract.AUTHORITY}")
 
     /**
      * 所有 IPC 都在后台线程执行，避免控制端 App 被系统冻结时阻塞 BOSS 主线程。
@@ -77,7 +77,7 @@ object IpcClient {
         return try {
             val bundle = context.contentResolver.call(
                 PROVIDER_URI,
-                BossHelperProvider.METHOD_GET_CONFIG,
+                IpcContract.METHOD_GET_CONFIG,
                 null,
                 null
             ) ?: return null
@@ -131,7 +131,7 @@ object IpcClient {
                 val extras = Bundle().apply { putBoolean("loaded", loaded) }
                 context.contentResolver.call(
                     PROVIDER_URI,
-                    BossHelperProvider.METHOD_HEARTBEAT,
+                    IpcContract.METHOD_HEARTBEAT,
                     null,
                     extras
                 )
@@ -148,7 +148,7 @@ object IpcClient {
                 val extras = Bundle().apply { putBoolean("auto_enabled", running) }
                 context.contentResolver.call(
                     PROVIDER_URI,
-                    BossHelperProvider.METHOD_SET_RUNNING,
+                    IpcContract.METHOD_SET_RUNNING,
                     null,
                     extras
                 )
@@ -184,7 +184,7 @@ object IpcClient {
                 }
                 context.contentResolver.call(
                     PROVIDER_URI,
-                    BossHelperProvider.METHOD_LOG_AND_STAT,
+                    IpcContract.METHOD_LOG_AND_STAT,
                     null,
                     extras
                 )
@@ -213,7 +213,7 @@ object IpcClient {
                 }
                 context.contentResolver.call(
                     PROVIDER_URI,
-                    BossHelperProvider.METHOD_MARK_DELIVERED,
+                    IpcContract.METHOD_MARK_DELIVERED,
                     null,
                     extras
                 )

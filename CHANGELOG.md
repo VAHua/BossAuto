@@ -1,5 +1,25 @@
 # Changelog
 
+## [1.3.14] - 2026-12-14
+
+### 新增
+- **Zygisk 独立版**（实验性）：
+  - 新增 `standalone` 模块，使用 Zygisk + LSPlant + Dobby 在 BOSS 进程内加载 DEX 并安装 Hook
+  - 不再依赖 LSPosed，可作为 Magisk / KernelSU 模块刷入
+  - 自带精简 Xposed API 兼容层（`XposedBridge` / `XposedHelpers` / `XC_MethodHook`）
+  - 控制端 APK 仍然负责配置、日志和统计，通过原有 ContentProvider 通信
+  - 产物：`BOSS_Auto_Zygisk_v1.3.14.zip`
+
+### 重构
+- 新增 `IpcContract`，统一控制端与 Hook 端的 IPC 常量
+- `NetworkProbe` 改用 `ActivityThread.currentApplication()`，移除对隐藏类 `AndroidAppHelper` 的编译依赖
+- `BossHookEngine.initHook` 改为接收 `ClassLoader + packageName`，同时兼容 LSPosed 与 Zygisk 入口
+
+### 说明
+- Zygisk 版为实验性，尚未在真机验证
+- 设备或账号已被平台限制时，本模块无法解除限制
+- 独立版仍然可能被检测，不能保证绝对安全
+
 ## [1.3.13] - 2026-12-14
 
 ### 安全加固

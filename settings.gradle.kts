@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "BossAuto"
 include(":app")
+include(":standalone")

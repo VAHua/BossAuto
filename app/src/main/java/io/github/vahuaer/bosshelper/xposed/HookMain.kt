@@ -12,7 +12,7 @@ class HookMain : IXposedHookLoadPackage {
             XposedBridge.log("BOSS Auto: Successfully hooked BossZhipin package: ${lpparam.packageName}")
             NetworkProbe.install(lpparam.classLoader)
             F1ListRefresher.install(lpparam.classLoader)
-            BossHookEngine.initHook(lpparam)
+            BossHookEngine.initHook(lpparam.classLoader, lpparam.packageName)
         }
     }
 }

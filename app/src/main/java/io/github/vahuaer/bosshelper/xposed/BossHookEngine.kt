@@ -14,7 +14,6 @@ import android.widget.TextView
 import de.robv.android.xposed.XC_MethodHook
 import de.robv.android.xposed.XposedBridge
 import de.robv.android.xposed.XposedHelpers
-import de.robv.android.xposed.callbacks.XC_LoadPackage
 import io.github.vahuaer.bosshelper.data.ConfigRepository
 import io.github.vahuaer.bosshelper.xposed.helper.AdapterDataExtractor
 import io.github.vahuaer.bosshelper.xposed.helper.AntiBanHelper
@@ -138,8 +137,8 @@ object BossHookEngine {
         "升级VIP继续沟通"
     )
 
-    fun initHook(lpparam: XC_LoadPackage.LoadPackageParam) {
-        XposedBridge.log("BOSS Auto: Initializing Hook Engine for ${lpparam.packageName}")
+    fun initHook(classLoader: ClassLoader, packageName: String) {
+        XposedBridge.log("BOSS Auto: Initializing Hook Engine for $packageName")
 
         try {
             // 统一 Hook Activity.onResume，精准跟踪当前栈顶 Activity
@@ -187,7 +186,7 @@ object BossHookEngine {
 
         // 后端直投期间抑制 BOSS 的成功跳转（跳到聊天页），保持无界面直投
         try {
-            val j3Class = XposedHelpers.findClass("com.hpbr.bosszhipin.utils.j3", lpparam.classLoader)
+            val j3Class = XposedHelpers.findClass("com.hpbr.bosszhipin.utils.j3", classLoader)
             XposedBridge.hookAllMethods(j3Class, "c", object : XC_MethodHook() {
                 override fun beforeHookedMethod(param: MethodHookParam) {
                     if (DirectApplyHelper.suppressNavigation) {

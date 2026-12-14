@@ -87,6 +87,18 @@
 
 > 建议首次使用时把随机间隔设置得大一些（例如 3000–6000 ms），并先观察日志确认过滤规则符合预期。
 
+## 🧩 Zygisk 独立版（实验性）
+
+除了 LSPosed 模块，本仓库还提供 **Zygisk 独立版**：不需要 LSPosed，直接通过 Magisk / KernelSU 刷入。
+
+- 原理：Zygisk + LSPlant + Dobby，在 BOSS 进程内加载 `classes.dex` 并安装 Hook
+- 产物：`BOSS_Auto_Zygisk_v<version>.zip`
+- 控制端 APK 仍需安装，用于配置、日志和统计
+- 构建：`powershell -ExecutionPolicy Bypass -File tools/build_zygisk.ps1`
+- 详细说明：[standalone/README.md](standalone/README.md)
+
+> Zygisk 版为实验性功能，尚未经过完整真机验证；Zygisk / inline hook / DEX 注入仍然可能被检测。
+
 ## 🔧 构建
 
 ```bash

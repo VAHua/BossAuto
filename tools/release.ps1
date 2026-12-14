@@ -38,9 +38,9 @@ if (Test-Path "tools\release_body.json") {
 }
 
 $repoBody = @{
-    description = "BOSS Auto - BOSS Zhipin auto-apply Xposed/LSPosed module (Material 3)"
+    description = "BOSS Auto - BOSS Zhipin auto-apply Xposed/LSPosed/Zygisk module (Material 3)"
     homepage    = "https://github.com/$Repo"
-    topics      = @("xposed", "lsposed", "xposed-module", "lsposed-module", "bosszhipin", "automation", "material3", "kotlin")
+    topics      = @("xposed", "lsposed", "xposed-module", "lsposed-module", "zygisk", "zygisk-module", "bosszhipin", "automation", "material3", "kotlin")
 } | ConvertTo-Json
 try {
     Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo" -Method Patch -Headers $headers -ContentType "application/json; charset=utf-8" -Body ([Text.Encoding]::UTF8.GetBytes($repoBody)) | Out-Null
@@ -78,5 +78,22 @@ $up = @{
 }
 $asset = Invoke-RestMethod -Uri $uploadUrl -Method Post -Headers $up -InFile $Apk
 Write-Host "    asset: $($asset.browser_download_url)"
+
+$zygisk = "dist\BOSS_Auto_Zygisk_v$VersionName.zip"
+if (Test-Path $zygisk) {
+    $zname = [IO.Path]::GetFileName($zygisk)
+    $zurl = $release.upload_url.Replace("{?name,label}", "") + "?name=$zname"
+    $zup = @{
+        Authorization  = "Bearer $Token"
+        "User-Agent"   = "bossauto-release"
+        "Content-Type" = "application/zip"
+    }
+    try {
+        $zasset = Invoke-RestMethod -Uri $zurl -Method Post -Headers $zup -InFile $zygisk
+        Write-Host "    asset: $($zasset.browser_download_url)"
+    } catch {
+        Write-Host "    zygisk asset upload skipped: $($_.Exception.Message)"
+    }
+}
 
 Write-Host "done"

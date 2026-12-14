@@ -1,6 +1,5 @@
 package io.github.vahuaer.bosshelper.xposed.helper
 
-import android.app.AndroidAppHelper
 import de.robv.android.xposed.XC_MethodHook
 import de.robv.android.xposed.XposedBridge
 import de.robv.android.xposed.XposedHelpers
@@ -304,10 +303,19 @@ object NetworkProbe {
         }
     }
 
+    private fun currentApplication(): android.app.Application? {
+        return try {
+            val activityThread = Class.forName("android.app.ActivityThread")
+            activityThread.getMethod("currentApplication").invoke(null) as? android.app.Application
+        } catch (t: Throwable) {
+            null
+        }
+    }
+
     private fun report(type: String, message: String) {
         XposedBridge.log("$TAG $message")
         try {
-            val app = AndroidAppHelper.currentApplication()
+            val app = currentApplication()
             if (app != null) {
                 IpcClient.reportLogAndStatAsync(app, type, message)
             }
