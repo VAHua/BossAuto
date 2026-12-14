@@ -5,6 +5,8 @@
 
 > 控制端 APK 仍然需要安装，用于配置规则、查看日志和统计数据。  
 > Hook 端通过原有的 `ContentProvider` 与控制端通信。
+>
+> ⚠️ **不要同时启用 LSPosed 版和 Zygisk 版**，否则 BOSS 会被重复 Hook。使用 Zygisk 版时，请在 LSPosed 中停用 BOSS Auto 对 BOSS 直聘的作用域。
 
 ## 产物
 

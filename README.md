@@ -97,7 +97,8 @@
 - 构建：`powershell -ExecutionPolicy Bypass -File tools/build_zygisk.ps1`
 - 详细说明：[standalone/README.md](standalone/README.md)
 
-> Zygisk 版为实验性功能，尚未经过完整真机验证；Zygisk / inline hook / DEX 注入仍然可能被检测。
+> Zygisk 版为实验性功能，尚未经过完整真机验证；Zygisk / inline hook / DEX 注入仍然可能被检测。  
+> **不要同时启用 LSPosed 版和 Zygisk 版**，否则 BOSS 会被重复 Hook。
 
 ## 🔧 构建
 
