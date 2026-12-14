@@ -27,6 +27,11 @@ object ConfigRepository {
     const val KEY_NETWORK_PROBE = "network_probe"
     const val KEY_DIRECT_APPLY = "direct_apply"
     const val KEY_CUSTOM_GREETING = "custom_greeting"
+    const val KEY_ACTIVE_HOURS = "active_hours"
+    const val KEY_LONG_PAUSE = "long_pause_enabled"
+
+    /** 多条招呼语分隔符：单独一行 --- */
+    private val GREETING_SEPARATOR = Regex("(?m)^\\s*---\\s*$")
 
     fun getPrefs(context: Context): SharedPreferences {
         return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
@@ -40,7 +45,7 @@ object ConfigRepository {
     }
 
     fun isFloatWindowEnabled(context: Context): Boolean =
-        getPrefs(context).getBoolean(KEY_FLOAT_WINDOW, true)
+        getPrefs(context).getBoolean(KEY_FLOAT_WINDOW, false)
 
     fun setFloatWindowEnabled(context: Context, enabled: Boolean) {
         getPrefs(context).edit().putBoolean(KEY_FLOAT_WINDOW, enabled).apply()
@@ -72,14 +77,30 @@ object ConfigRepository {
             maxSalary = prefs.getString(KEY_MAX_SALARY, "")?.trim()?.toIntOrNull(),
             blackCompanies = blackCompanies,
             recruiterStatuses = splitKeywords(prefs.getString(KEY_RECRUITER_STATUS, "") ?: ""),
-            maxDailyDeliveries = prefs.getString(KEY_MAX_DAILY, "150")?.trim()?.toIntOrNull() ?: 150,
-            minDelayMs = prefs.getString(KEY_MIN_DELAY, "2500")?.trim()?.toLongOrNull() ?: 2500L,
-            maxDelayMs = prefs.getString(KEY_MAX_DELAY, "5000")?.trim()?.toLongOrNull() ?: 5000L,
+            maxDailyDeliveries = prefs.getString(KEY_MAX_DAILY, "30")?.trim()?.toIntOrNull() ?: 30,
+            minDelayMs = prefs.getString(KEY_MIN_DELAY, "4000")?.trim()?.toLongOrNull() ?: 4000L,
+            maxDelayMs = prefs.getString(KEY_MAX_DELAY, "9000")?.trim()?.toLongOrNull() ?: 9000L,
             autoBackAfterGreet = prefs.getBoolean(KEY_GREETING_BACK, true),
-            fastMode = prefs.getBoolean(KEY_FAST_MODE, true),
+            fastMode = prefs.getBoolean(KEY_FAST_MODE, false),
             directApply = prefs.getBoolean(KEY_DIRECT_APPLY, false),
-            customGreeting = prefs.getString(KEY_CUSTOM_GREETING, "") ?: ""
+            customGreeting = prefs.getString(KEY_CUSTOM_GREETING, "") ?: "",
+            activeHours = prefs.getString(KEY_ACTIVE_HOURS, "9-23") ?: "9-23",
+            longPauseEnabled = prefs.getBoolean(KEY_LONG_PAUSE, true)
         )
+    }
+
+    fun parseGreetings(raw: String): List<String> {
+        if (raw.isBlank()) return emptyList()
+        return raw.split(GREETING_SEPARATOR)
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+    }
+
+    fun pickRandomGreeting(raw: String): String {
+        val list = parseGreetings(raw)
+        if (list.isEmpty()) return ""
+        if (list.size == 1) return list[0]
+        return list[kotlin.random.Random.nextInt(list.size)]
     }
 
     // 同时兼容中英文逗号、顿号、分号、竖线、换行、制表符分隔

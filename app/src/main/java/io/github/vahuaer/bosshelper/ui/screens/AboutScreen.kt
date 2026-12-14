@@ -199,6 +199,7 @@ fun AboutScreen() {
                 Text(
                     text = "本模块仅用于提升个人求职投递效率，请遵守 BOSS 直聘用户协议与相关法律法规。" +
                         "自动化操作存在账号风控风险，请合理设置延迟与每日上限，使用风险由使用者自行承担。" +
+                        "如果账号或设备已被平台限制，本模块无法解除限制，请通过官方渠道申诉。" +
                         "本项目与 BOSS 直聘官方无任何关联。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onErrorContainer

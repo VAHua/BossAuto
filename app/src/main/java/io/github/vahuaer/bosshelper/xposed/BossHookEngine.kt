@@ -15,6 +15,7 @@ import de.robv.android.xposed.XC_MethodHook
 import de.robv.android.xposed.XposedBridge
 import de.robv.android.xposed.XposedHelpers
 import de.robv.android.xposed.callbacks.XC_LoadPackage
+import io.github.vahuaer.bosshelper.data.ConfigRepository
 import io.github.vahuaer.bosshelper.xposed.helper.AdapterDataExtractor
 import io.github.vahuaer.bosshelper.xposed.helper.AntiBanHelper
 import io.github.vahuaer.bosshelper.xposed.helper.DirectApplyHelper
@@ -25,6 +26,7 @@ import io.github.vahuaer.bosshelper.xposed.helper.JobFilterEngine
 import io.github.vahuaer.bosshelper.xposed.helper.NetworkProbe
 import io.github.vahuaer.bosshelper.xposed.helper.ScrollHelper
 import java.lang.ref.WeakReference
+import java.util.Calendar
 import java.util.Collections
 import java.util.HashSet
 
@@ -74,6 +76,12 @@ object BossHookEngine {
 
     // 列表扫描时的快速循环延迟覆盖（滚动后加速扫描）
     private var stepDelayOverride: Long? = null
+
+    // 随机长休息：每成功投递 5-8 个岗位后暂停 20-45 秒
+    private var successSinceLongPause = 0
+    private var pendingLongPauseMs = 0L
+    // 非运行时段只提示一次，避免刷屏
+    private var outsideActiveHoursLogged = false
 
     // 模块心跳（供控制端检测模块是否正常运行）
     private var lastHeartbeatAt = 0L
@@ -358,6 +366,10 @@ object BossHookEngine {
                                 nextDelay = it
                                 stepDelayOverride = null
                             }
+                            if (pendingLongPauseMs > 0) {
+                                nextDelay = pendingLongPauseMs
+                                pendingLongPauseMs = 0
+                            }
                         } else {
                             stepDelayOverride = null
                             currentStatusHint = "已暂停，点击下方按钮开始"
@@ -377,6 +389,21 @@ object BossHookEngine {
      * 核心状态机：自动识别当前处于【职位列表页】、【职位详情页】还是【沟通聊天页】并执行对应动作
      */
     private fun executeStep(activity: Activity, config: JobFilterEngine.FilterConfig) {
+        // 0. 运行时段外暂停投递，保持循环但不操作
+        if (!isWithinActiveHours(config.activeHours)) {
+            currentStatusHint = "非运行时段，已暂停投递"
+            if (!outsideActiveHoursLogged) {
+                outsideActiveHoursLogged = true
+                recordEvent(
+                    activity,
+                    type = "INFO",
+                    message = "当前不在运行时段（${config.activeHours}），已暂停投递"
+                )
+            }
+            return
+        }
+        outsideActiveHoursLogged = false
+
         // 0. 本地每日计数达到上限，自动停止
         if (statTodaySuccess >= config.maxDailyDeliveries) {
             stopByDailyCount(activity, config.maxDailyDeliveries)
@@ -472,6 +499,38 @@ object BossHookEngine {
         }
         updateOverlay(activity, true)
         return true
+    }
+
+    private fun isWithinActiveHours(raw: String): Boolean {
+        val text = raw.trim().replace('~', '-').replace(' ', '-')
+        if (text.isBlank()) return true
+        val parts = text.split("-").filter { it.isNotBlank() }
+        if (parts.size != 2) return true
+        val start = parts[0].toIntOrNull() ?: return true
+        val end = parts[1].toIntOrNull() ?: return true
+        if (start !in 0..23 || end !in 0..24) return true
+        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        return when {
+            start == end -> true
+            start < end -> hour in start until end
+            else -> hour >= start || hour < end
+        }
+    }
+
+    private fun onSuccessForPacing(activity: Activity, config: JobFilterEngine.FilterConfig) {
+        if (!config.longPauseEnabled) return
+        successSinceLongPause++
+        val threshold = 5 + kotlin.random.Random.nextInt(4)
+        if (successSinceLongPause >= threshold) {
+            successSinceLongPause = 0
+            val seconds = 20 + kotlin.random.Random.nextInt(26)
+            pendingLongPauseMs = seconds * 1000L
+            recordEvent(
+                activity,
+                type = "INFO",
+                message = "已连续投递，随机休息 ${seconds} 秒以模拟真人节奏"
+            )
+        }
     }
 
     private fun stopByDailyCount(activity: Activity, limit: Int) {
@@ -607,6 +666,7 @@ object BossHookEngine {
                     deltaMatch = 1,
                     deltaSuccess = 1
                 )
+                onSuccessForPacing(activity, config)
                 pendingJob = null
             } else {
                 recordEvent(
@@ -979,7 +1039,8 @@ object BossHookEngine {
                 val callbackCompany = company
                 val callbackSalary = job.salary
                 val callbackRegion = region
-                val greeting = config.customGreeting.ifBlank { job.greetingText }
+                val greeting = ConfigRepository.pickRandomGreeting(config.customGreeting)
+                    .ifBlank { job.greetingText }
                 val result = DirectApplyHelper.apply(activity, job, greeting = greeting) { success, message ->
                     directApplyInFlight = false
                     if (success) {
@@ -998,6 +1059,7 @@ object BossHookEngine {
                             message = "后端直投成功：$callbackTitle | $callbackCompany | $callbackSalary | $callbackRegion",
                             deltaSuccess = 1
                         )
+                        mainHandler.post { onSuccessForPacing(activity, config) }
                     } else {
                         recordEvent(
                             activity,
@@ -1059,6 +1121,7 @@ object BossHookEngine {
                             deltaMatch = 1,
                             deltaSuccess = 1
                         )
+                        onSuccessForPacing(activity, config)
                         pendingJob = null
                         return true
                     }

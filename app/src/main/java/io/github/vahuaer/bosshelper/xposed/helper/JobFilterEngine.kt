@@ -20,13 +20,15 @@ object JobFilterEngine {
         val maxSalary: Int?,                        // 5. 薪酬上限 (K)
         val blackCompanies: List<String>,           // 公司黑名单
         val recruiterStatuses: List<String> = emptyList(), // 招聘者活跃状态过滤（空=不限）
-        val maxDailyDeliveries: Int = 150,          // 每日最大投递数 (BOSS官方上限约150)
-        val minDelayMs: Long = 2500L,               // 最小随机延迟
-        val maxDelayMs: Long = 5000L,               // 最大随机延迟
+        val maxDailyDeliveries: Int = 30,           // 每日最大投递数（安全默认，官方上限约150）
+        val minDelayMs: Long = 4000L,               // 最小随机延迟
+        val maxDelayMs: Long = 9000L,               // 最大随机延迟
         val autoBackAfterGreet: Boolean = true,     // 沟通后自动返回
-        val fastMode: Boolean = true,               // 极速模式：Adapter 数据直读 + 直接沟通
+        val fastMode: Boolean = false,              // 极速模式：Adapter 数据直读 + 直接沟通
         val directApply: Boolean = false,           // 后端直投（调用 BOSS 内部加好友接口）
-        val customGreeting: String = ""             // 自定义招呼语（留空则使用岗位卡片/BOSS 设置）
+        val customGreeting: String = "",            // 自定义招呼语（留空则使用岗位卡片/BOSS 设置）
+        val activeHours: String = "9-23",           // 运行时段，格式 9-23；留空不限
+        val longPauseEnabled: Boolean = true        // 每 5-8 个岗位随机长休息
     )
 
     /**

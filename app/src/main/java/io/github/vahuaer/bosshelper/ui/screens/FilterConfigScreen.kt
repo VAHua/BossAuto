@@ -53,19 +53,25 @@ fun FilterConfigScreen() {
         mutableStateOf(prefs.getString(ConfigRepository.KEY_MAX_SALARY, "") ?: "")
     }
     var maxDaily by remember {
-        mutableStateOf(prefs.getString(ConfigRepository.KEY_MAX_DAILY, "150") ?: "150")
+        mutableStateOf(prefs.getString(ConfigRepository.KEY_MAX_DAILY, "30") ?: "30")
     }
     var minDelayMs by remember {
-        mutableStateOf(prefs.getString(ConfigRepository.KEY_MIN_DELAY, "2500") ?: "2500")
+        mutableStateOf(prefs.getString(ConfigRepository.KEY_MIN_DELAY, "4000") ?: "4000")
     }
     var maxDelayMs by remember {
-        mutableStateOf(prefs.getString(ConfigRepository.KEY_MAX_DELAY, "5000") ?: "5000")
+        mutableStateOf(prefs.getString(ConfigRepository.KEY_MAX_DELAY, "9000") ?: "9000")
+    }
+    var activeHours by remember {
+        mutableStateOf(prefs.getString(ConfigRepository.KEY_ACTIVE_HOURS, "9-23") ?: "9-23")
+    }
+    var longPauseEnabled by remember {
+        mutableStateOf(prefs.getBoolean(ConfigRepository.KEY_LONG_PAUSE, true))
     }
     var autoBackAfterGreet by remember {
         mutableStateOf(prefs.getBoolean(ConfigRepository.KEY_GREETING_BACK, true))
     }
     var fastMode by remember {
-        mutableStateOf(prefs.getBoolean(ConfigRepository.KEY_FAST_MODE, true))
+        mutableStateOf(prefs.getBoolean(ConfigRepository.KEY_FAST_MODE, false))
     }
     var directApply by remember {
         mutableStateOf(prefs.getBoolean(ConfigRepository.KEY_DIRECT_APPLY, false))
@@ -101,6 +107,8 @@ fun FilterConfigScreen() {
             .putString(ConfigRepository.KEY_MAX_DAILY, maxDaily)
             .putString(ConfigRepository.KEY_MIN_DELAY, minDelayMs)
             .putString(ConfigRepository.KEY_MAX_DELAY, maxDelayMs)
+            .putString(ConfigRepository.KEY_ACTIVE_HOURS, activeHours)
+            .putBoolean(ConfigRepository.KEY_LONG_PAUSE, longPauseEnabled)
             .putString(ConfigRepository.KEY_RECRUITER_STATUS, selectedStatuses.joinToString(","))
             .putBoolean(ConfigRepository.KEY_FAST_MODE, fastMode)
             .putBoolean(ConfigRepository.KEY_DIRECT_APPLY, directApply)
@@ -402,11 +410,44 @@ fun FilterConfigScreen() {
             title = "安全与节奏",
             subtitle = "控制操作频率与每日上限，降低账号被风控的概率"
         ) {
+            OutlinedButton(
+                onClick = {
+                    maxDaily = "30"
+                    minDelayMs = "4000"
+                    maxDelayMs = "9000"
+                    activeHours = "9-23"
+                    longPauseEnabled = true
+                    fastMode = false
+                    ConfigRepository.setFloatWindowEnabled(context, false)
+                    prefs.edit()
+                        .putString(ConfigRepository.KEY_MAX_DAILY, "30")
+                        .putString(ConfigRepository.KEY_MIN_DELAY, "4000")
+                        .putString(ConfigRepository.KEY_MAX_DELAY, "9000")
+                        .putString(ConfigRepository.KEY_ACTIVE_HOURS, "9-23")
+                        .putBoolean(ConfigRepository.KEY_LONG_PAUSE, true)
+                        .putBoolean(ConfigRepository.KEY_FAST_MODE, false)
+                        .apply()
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("应用安全推荐（每日 30 次 / 4-9 秒间隔 / 关闭悬浮窗）")
+            }
+            Spacer(modifier = Modifier.height(12.dp))
             OutlinedTextField(
                 value = maxDaily,
                 onValueChange = { maxDaily = it.filter { ch -> ch.isDigit() } },
                 label = { Text("每日最大投递次数") },
-                supportingText = { Text("BOSS 官方每日上限约 150 次，达到后会自动停止") },
+                supportingText = { Text("安全推荐 20-40 次；设置过高会明显增加风控概率") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp)
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            OutlinedTextField(
+                value = activeHours,
+                onValueChange = { activeHours = it.filter { ch -> ch.isDigit() || ch == '-' || ch == '~' || ch == ' ' } },
+                label = { Text("运行时段（24 小时制）") },
+                supportingText = { Text("格式 9-23，表示 9:00 到 23:00；留空表示不限时段") },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp)
@@ -428,6 +469,30 @@ fun FilterConfigScreen() {
                     modifier = Modifier.weight(1f),
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp)
+                )
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "随机长休息",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text(
+                        text = "每 5-8 个岗位随机暂停 20-45 秒，模拟真人浏览节奏",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = longPauseEnabled,
+                    onCheckedChange = {
+                        longPauseEnabled = it
+                        prefs.edit().putBoolean(ConfigRepository.KEY_LONG_PAUSE, it).apply()
+                    }
                 )
             }
             Spacer(modifier = Modifier.height(10.dp))
@@ -489,7 +554,7 @@ fun FilterConfigScreen() {
                     prefs.edit().putString(ConfigRepository.KEY_CUSTOM_GREETING, it).commit()
                 },
                 label = { Text("自定义招呼语（选填）") },
-                supportingText = { Text("留空则使用岗位卡片 / BOSS 设置里的招呼语；填写后会强制用于后端直投") },
+                supportingText = { Text("留空使用岗位默认招呼语；多条用单独一行 --- 分隔，每次随机选一条发送") },
                 modifier = Modifier.fillMaxWidth(),
                 minLines = 2,
                 maxLines = 4,

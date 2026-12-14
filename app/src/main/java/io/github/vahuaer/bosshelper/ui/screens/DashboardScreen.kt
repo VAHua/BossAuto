@@ -90,7 +90,7 @@ fun DashboardScreen(
     }
 
     val maxDailyLimit = remember {
-        prefs.getString(ConfigRepository.KEY_MAX_DAILY, "150")?.toIntOrNull() ?: 150
+        prefs.getString(ConfigRepository.KEY_MAX_DAILY, "30")?.toIntOrNull() ?: 30
     }
     val todaySuccess = stats?.todaySuccessCount ?: 0
 

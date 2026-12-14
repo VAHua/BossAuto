@@ -95,18 +95,20 @@ object IpcClient {
                 maxSalary = bundle.getString("max_salary", "")?.trim()?.toIntOrNull(),
                 blackCompanies = blackCompanies,
                 recruiterStatuses = ConfigRepository.splitKeywords(bundle.getString("recruiter_status", "")),
-                maxDailyDeliveries = bundle.getString("max_daily", "150")?.trim()?.toIntOrNull() ?: 150,
-                minDelayMs = bundle.getString("min_delay_ms", "2500")?.trim()?.toLongOrNull() ?: 2500L,
-                maxDelayMs = bundle.getString("max_delay_ms", "5000")?.trim()?.toLongOrNull() ?: 5000L,
+                maxDailyDeliveries = bundle.getString("max_daily", "30")?.trim()?.toIntOrNull() ?: 30,
+                minDelayMs = bundle.getString("min_delay_ms", "4000")?.trim()?.toLongOrNull() ?: 4000L,
+                maxDelayMs = bundle.getString("max_delay_ms", "9000")?.trim()?.toLongOrNull() ?: 9000L,
                 autoBackAfterGreet = bundle.getBoolean("auto_back_after_greet", true),
-                fastMode = bundle.getBoolean("fast_mode", true),
+                fastMode = bundle.getBoolean("fast_mode", false),
                 directApply = bundle.getBoolean("direct_apply", false),
-                customGreeting = bundle.getString("custom_greeting", "") ?: ""
+                customGreeting = bundle.getString("custom_greeting", "") ?: "",
+                activeHours = bundle.getString("active_hours", "9-23") ?: "9-23",
+                longPauseEnabled = bundle.getBoolean("long_pause_enabled", true)
             )
 
             RemoteSnapshot(
                 autoEnabled = bundle.getBoolean("auto_enabled", false),
-                floatWindowEnabled = bundle.getBoolean("float_window_enabled", true),
+                floatWindowEnabled = bundle.getBoolean("float_window_enabled", false),
                 networkProbeEnabled = bundle.getBoolean("network_probe", false),
                 filterConfig = config,
                 deliveredKeys = deliveredKeys,
