@@ -5,14 +5,14 @@
 <h1 align="center">BOSS Auto</h1>
 
 <p align="center">
-  BOSS 直聘全自动投递简历的 LSPosed / Xposed 模块，控制端采用 Material 3 设计。
+  BOSS 直聘全自动投递与 AI 求职助手 · LSPosed / Zygisk 双模式 · Material 3 Expressive UI
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Platform-Android%208.0%2B-brightgreen" alt="Platform">
-  <img src="https://img.shields.io/badge/Framework-LSPosed%20%7C%20Xposed-8A2BE2" alt="Framework">
+  <img src="https://img.shields.io/badge/Framework-LSPosed%20%7C%20Zygisk-8A2BE2" alt="Framework">
   <img src="https://img.shields.io/badge/Language-Kotlin-7F52FF" alt="Kotlin">
-  <img src="https://img.shields.io/badge/UI-Jetpack%20Compose%20%2B%20Material%203-4285F4" alt="Compose">
+  <img src="https://img.shields.io/badge/UI-Material%203%20Expressive-4285F4" alt="Material 3 Expressive">
   <img src="https://img.shields.io/badge/License-GPL--3.0-blue" alt="License">
 </p>
 
@@ -24,17 +24,18 @@
 
 ## ✨ 项目简介
 
-**BOSS Auto** 是一个运行在 LSPosed / Xposed 环境下的 BOSS 直聘辅助模块。它通过 Hook 注入 BOSS 直聘进程，自动扫描职位列表、打开职位详情、按规则过滤岗位并自动发起沟通，同时把扫描、投递、跳过、失败等状态实时回传给独立的 Material 3 控制端 App。
+**BOSS Auto** 是一个运行在 LSPosed / Zygisk 环境下的 BOSS 直聘辅助模块。它通过 Hook 注入 BOSS 直聘进程，自动扫描职位卡片、按规则过滤岗位、发起沟通，并通过独立的 Material 3 Expressive 控制端 App 完成规则配置、AI 简历分析、聊天处理与投递数据分析。
 
-- 控制端 App：Material 3 设计，负责任务开关、规则配置、实时日志、仪表盘统计、黑名单与去重管理。
-- Hook 端：注入 BOSS 直聘，负责页面识别、元素提取、过滤判断、模拟点击与下滑。
-- 双端通过 `ContentProvider` 做跨进程通信，数据统一落在 Room 数据库。
+- **控制端 App**：Material 3 Expressive 设计，包含仪表盘、配置、简历、黑名单、关于五个页面。
+- **Hook 端**：支持 LSPosed 模块和 Zygisk 独立注入两种模式，复用同一套 `BossHookEngine`。
+- **AI 能力**：支持硅基流动 / 讯飞星火 / 火山引擎 / 任意 OpenAI 兼容接口。
+- **双端通信**：通过 `ContentProvider` 跨进程通信，数据统一落在 Room 数据库。
 
 > ⚠️ 本项目仅用于学习 Android Hook 技术及提升个人求职投递效率，请遵守 BOSS 直聘用户协议与相关法律法规，使用风险自负。
 
-## 🚀 功能特性
+## 🚀 核心功能
 
-### 精准过滤
+### 1. 精准过滤
 
 | 功能 | 说明 |
 | --- | --- |
@@ -42,63 +43,136 @@
 | 岗位名称排除词 | 名称包含任意一个词直接跳过 |
 | 岗位详情排除关键词 | 进入详情页后检测正文，命中即跳过并返回 |
 | 岗位详情包含关键词 | 要求详情正文必须包含指定词（选填） |
-| 地区匹配 | 支持省份 / 城市 / 区级模糊匹配；输入省份会自动匹配下辖城市（如「四川」匹配「成都」） |
-| 薪酬区间 | 下限、上限双输入框，单边留空即单边不限，自动换算 K / 万 / 日薪 |
+| 地区匹配 | 支持省份 / 城市 / 区级模糊匹配；输入省份自动匹配下辖城市 |
+| 薪酬区间 | 下限、上限双输入框，自动换算 K / 万 / 日薪 |
+| 招聘者活跃状态 | 在线 / 刚刚活跃 / 今日活跃 / 昨日活跃 / 3日内活跃 / 本周活跃等多选 |
+| **官方经验要求** | 经验不限 / 应届生 / 1年以内 / 1-3年 / 3-5年 / 5-10年 / 10年以上 |
+| **官方学历要求** | 学历不限 / 中专中技 / 高中 / 大专 / 本科 / 硕士 / 博士 |
 | 公司黑名单 | 手动添加，支持一键导入常见外包公司 |
 | 历史投递去重 | 自动记录已投递岗位，重复岗位不再打扰 |
+| **同公司去重** | 本地缓存已投递公司，默认同一公司只投一次，可在配置页开关 |
+
+经验 / 学历过滤会从 Adapter 数据、列表卡片和详情页标签中提取 BOSS 官方展示的要求；未识别到要求标签时默认放行，避免误杀。
 
 关键词分隔符同时支持：**中文逗号 `，`、英文逗号 `,`、顿号 `、`、分号 `;` `；`、竖线 `|`、换行**。
 
-### 自动化与防风控
+### 2. 简历中心
 
-- **L2 后端直投**：直接调用 BOSS 内部的加好友 / 发起沟通链路，无需进入聊天页，后台也能完成投递。
-- **自定义招呼语**：在配置页填写后随直投请求发送，作为聊天首条消息；留空则使用岗位默认招呼语。
-- **预加载列表**：先滑动到底部加载更多岗位，再回到顶部开始筛选投递，减少重复滚动。
-- **智能下滑**：多策略滚动（直接滚动 / 平滑滚动 / 真实手势注入），自动加载下一页岗位。
-- **随机延迟**：每次操作间隔在设定区间内随机抖动，模拟真人浏览。
-- **每日上限**：默认 150 次（与 BOSS 官方上限一致），达到后自动停机。
-- **官方上限识别**：自动检测「今日沟通人数已达上限」「沟通次数已用完」等提示，命中后立即停止任务。
+- 支持上传 **PDF / DOCX / TXT** 简历（旧版 `.doc` 请另存为 `.docx` 或 PDF）。
+- 本地解析文件内容：PDF 使用 PDFBox Android，DOCX 直接解析 `word/document.xml`，TXT 自动识别 UTF-8 / GBK。
+- 支持保存多份简历，每份可设置：
+  - 简历名称
+  - 目标岗位关键词（例如 `测试, 自动化, 测试开发`）
+  - 是否默认简历
+- **AI 简历分析**：一键提取核心技能、工作经验、教育背景，并生成一句话竞争力总结。
+- **AI 自我介绍**：基于简历与目标岗位生成首次沟通用的个性化招呼语，可替换现有招呼语或追加到招呼语池。
+- **智能匹配多份简历**：HR 需要简历时，按岗位名称与简历目标关键词 / 名称 / 核心技能打分，自动选择最匹配的一份。
+
+### 3. AI 设置与聊天处理
+
+支持以下服务商，均使用 OpenAI 兼容的 `/chat/completions` 接口：
+
+| 服务商 | 默认 Base URL | 默认模型 | 说明 |
+| --- | --- | --- | --- |
+| 硅基流动 | `https://api.siliconflow.cn/v1` | `Qwen/Qwen2.5-7B-Instruct` | 可改为 `deepseek-ai/DeepSeek-V3` 等 |
+| 讯飞星火 | `https://spark-api-open.xf-yun.com/v1` | `generalv3.5` | 可改为 `4.0Ultra` 等 |
+| 火山引擎 | `https://ark.cn-beijing.volces.com/api/v3` | `doubao-pro-32k` | 通常填写方舟接入点 ID，如 `ep-2024xxxx` |
+| 自定义 | 自行填写 | 自行填写 | 任意兼容 OpenAI 的接口 |
+
+配置项：Base URL、API Key、模型名称，并支持 **测试 AI 连接**。
+
+AI 聊天功能（在聊天页打开时生效）：
+
+- 读取聊天页最近消息（按左右位置区分“我 / HR”），并与本地 `chat_messages` 表合并，取最近 **20 条**。
+- 结合简历 + 岗位名 + 公司名 + 最近 20 条聊天记录调用 AI。
+- AI 输出结构化 JSON 判断：
+  - `continue`：继续沟通，可生成并发送个性化回复
+  - `hr_rejected`：HR 明确拒绝（不合适 / 已招满 / 岗位关闭等），**只记录不回复**
+  - `declined`：HR 婉拒（保持联系 / 以后有机会等），**只记录不回复**
+  - `interview`：约面试，记录状态并礼貌回复
+  - `send_resume`：HR 要求简历，自动发送匹配的附件简历
+- 本地规则同时识别拒绝/婉拒话术（如“不合适”“已招满”“暂不考虑”“保持联系”等），作为 AI 之外的兜底。
+- **HR 提到“简历 / 附件”** 时，自动查找并点击聊天页的「发简历 / 同意」入口，在简历选择页选择匹配简历并点击发送。
+- 发送回复时会自动找到聊天输入框写入文本并点击「发送」。
+- 首次沟通时，控制端会把自定义招呼语 / AI 生成的自我介绍写入打招呼面板后再发送。
+
+> 说明：当前 AI 聊天处理在聊天页打开时运行（例如点击沟通进入聊天页，或手动打开会话），暂未主动遍历消息列表。自动回复建议开启「完成后自动返回列表」。
+
+### 4. 自动化与防风控
+
+- **L2 后端直投**：直接调用 BOSS 内部加好友 / 发起沟通链路，无需进入聊天页。
+- **预加载列表**：先滑动到底部加载更多岗位，再回到顶部开始筛选投递。
 - **后台保活**：切后台或锁屏后继续运行，配合控制端前台服务与唤醒锁。
-- **打招呼弹层处理**：自动识别带输入框的打招呼面板并点击「发送」。
+- **随机延迟**：每次操作间隔在设定区间内随机抖动。
+- **运行时段**：默认 9-23 点，时段外自动暂停投递。
+- **随机长休息**：每 5-8 个岗位随机暂停 20-45 秒。
+- **每日上限**：默认 30 次，达到后自动停机；安全推荐 20-40 次。
+- **官方上限识别**：自动检测「今日沟通人数已达上限」「沟通次数已用完」等提示并停止。
+- **一键安全推荐**：配置页一键应用每日 30 次 / 4-9 秒间隔 / 9-23 点运行 / 关闭悬浮窗。
+- **悬浮控制窗**：注入 BOSS 界面，可拖拽、可最小化为悬浮球，实时显示统计并一键启停。
 
-### 控制端（Material 3）
+### 5. 投递数据分析
 
-- 仪表盘：扫描 / 匹配 / 成功 / 跳过 / 失败五项统计、今日投递进度、实时日志（按级别筛选、一键复制导出、清空）。
-- 配置页：全部规则可视化编辑、实时生效、支持保存与一键切换多套求职方案。
-- 黑名单页：公司黑名单管理 + 历史投递去重库查看与清理。
-- 关于页：版本信息、功能概览、开源致谢与使用声明。
-- **BOSS 内悬浮控制窗**：注入 BOSS 直聘界面，可拖拽、可最小化为悬浮球，实时显示统计并一键开始 / 暂停，无需系统悬浮窗权限。
+- 每次投递写入 `delivery_records`，实时记录岗位、公司、薪资、地区、时间、匹配简历与状态。
+- 状态包括：已投递、已回复、已发简历、约面试、拒绝、婉拒。
+- 仪表盘新增 **投递分析** 卡片：
+  - 近 7 天投递趋势柱状图
+  - 热门岗位 TOP5
+  - 地区分布 TOP5
+  - 各状态数量汇总
+- 点击卡片可查看近 14 天趋势、岗位 TOP10、地区 TOP10。
+- 数据全部本地存储，不上传服务器。
+
+### 6. Material 3 Expressive UI
+
+- 控制端采用 Material 3 Expressive 风格重构：
+  - 大圆角 Shapes（10 / 14 / 20 / 26 / 32 dp）
+  - 加粗层级 Typography
+  - 青绿主色 + 暖橙 Tertiary 强调色
+  - 渐变 / 色调容器卡片、大号统计数字、胶囊式 FilterChip
+  - 重做仪表盘主控卡、投递分析卡、配置分组卡、简历卡
+  - 底部导航：仪表盘 / 配置 / 简历 / 黑名单 / 关于
+- 深色模式与 Material You 动态取色继续保留。
 
 ## 📱 环境要求
 
-- Android 8.0（API 26）及以上（模块最低支持 API 24）
-- 已安装并激活 **LSPosed**（推荐）或原版 Xposed
-- 已安装 **BOSS 直聘**（`com.hpbr.bosszhipin`）
+- Android 8.0（API 26）及以上（控制端最低 API 24）
+- **LSPosed 模式**：LSPosed 或原版 Xposed
+- **Zygisk 模式**：Magisk / KernelSU + Zygisk（或 Zygisk Next / NeoZygisk）
+- BOSS 直聘（`com.hpbr.bosszhipin`）
+- 使用 AI 功能需要网络与对应的 API Key
 
 ## 📦 安装与使用
 
-1. 下载并安装 `BOSS Auto` APK。
-2. 打开 **LSPosed** → 模块 → 启用 **BOSS Auto**。
-3. 在作用域中勾选 **BOSS 直聘（com.hpbr.bosszhipin）**。
-4. **强制停止 BOSS 直聘**（必须，确保模块重新加载）。
-5. 打开 **BOSS Auto** → 「配置」页填写筛选规则 → 点击「保存并实时生效配置」。
-6. 打开 BOSS 直聘，进入职位列表页。
-7. 在悬浮窗点击「开始自动投递」即可。
+### LSPosed 模式
 
-> 建议首次使用时把随机间隔设置得大一些（例如 3000–6000 ms），并先观察日志确认过滤规则符合预期。
+1. 下载并安装 `BOSS_Auto_v1.3.15.apk`。
+2. 打开 LSPosed → 模块 → 启用 **BOSS Auto**。
+3. 作用域勾选 **BOSS 直聘（com.hpbr.bosszhipin）**。
+4. 强制停止 BOSS 直聘。
+5. 打开 BOSS Auto → 配置页填写规则 → 点击「保存并实时生效」。
+6. 按需在「简历」页上传简历、AI 分析并生成自我介绍；在「配置 → AI 设置」填写接口与 Key。
+7. 打开 BOSS 直聘，进入职位列表页，在悬浮窗点击开始。
 
-## 🧩 Zygisk 独立版（实验性）
+### Zygisk 独立模式
 
-除了 LSPosed 模块，本仓库还提供 **Zygisk 独立版**：不需要 LSPosed，直接通过 Magisk / KernelSU 刷入。
+1. 确保 Magisk / KernelSU 已启用 Zygisk。
+2. 刷入 `BOSS_Auto_Zygisk_v1.3.15.zip`，重启手机。
+3. 安装控制端 APK `BOSS_Auto_v1.3.15.apk`。
+4. **在 LSPosed 中停用 BOSS Auto 对 BOSS 直聘的作用域**，避免重复 Hook。
+5. 强制停止 BOSS 直聘，再打开。
 
-- 原理：Zygisk + LSPlant + Dobby，在 BOSS 进程内加载 `classes.dex` 并安装 Hook
-- 产物：`BOSS_Auto_Zygisk_v<version>.zip`
-- 控制端 APK 仍需安装，用于配置、日志和统计
+> ⚠️ 不要同时启用 LSPosed 版和 Zygisk 版，否则 BOSS 会被重复 Hook。
+
+## 🧩 Zygisk 独立版说明
+
+- 原理：Zygisk + LSPlant + Dobby，在 BOSS 进程内加载 `classes.dex` 并安装 Hook。
+- 自带精简 Xposed API 兼容层（`XposedBridge` / `XposedHelpers` / `XC_MethodHook`）。
+- 控制端 APK 仍需安装，用于配置、简历、AI 设置与数据统计。
 - 构建：`powershell -ExecutionPolicy Bypass -File tools/build_zygisk.ps1`
-- 详细说明：[standalone/README.md](standalone/README.md)
+- 详细说明与日志标签：[standalone/README.md](standalone/README.md)
 
-> Zygisk 版为实验性功能，尚未经过完整真机验证；Zygisk / inline hook / DEX 注入仍然可能被检测。  
-> **不要同时启用 LSPosed 版和 Zygisk 版**，否则 BOSS 会被重复 Hook。
+> Zygisk 版为实验性功能，尚未经过完整真机验证；Zygisk / inline hook / DEX 注入仍然可能被检测。
 
 ## 🔧 构建
 
@@ -108,11 +182,24 @@ cd BossAuto
 ./gradlew assembleRelease
 ```
 
-产物路径：`app/build/outputs/apk/release/app-release.apk`
+APK 产物路径：`app/build/outputs/apk/release/app-release.apk`
+
+Zygisk 版构建：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools/build_zygisk.ps1
+```
+
+Zygisk 首次构建需要：
+
+- Android NDK `25.1.8937393`
+- CMake `3.22.1`
+
+其他要求：
 
 - JDK：17 或 21（推荐 Android Studio 内置 JBR）
 - Android SDK：compileSdk 34
-- 若需要在本地生成签名版 Release，在项目根目录创建 `keystore.properties`：
+- 若需要本地签名 Release，在项目根目录创建 `keystore.properties`：
 
 ```properties
 storeFile=keystore/your.jks
@@ -128,49 +215,52 @@ keyPassword=******
 ```
 app/src/main/java/io/github/vahuaer/bosshelper/
 ├── BossApplication.kt
-├── data/                 # Room 数据库、实体、DAO、配置仓库
-├── ipc/                  # ContentProvider 跨进程通信
-├── ui/                   # Material 3 控制端（Compose）
+├── ai/                   # AI 接口配置与调用（简历分析 / 自我介绍 / 聊天判断）
+├── data/                 # Room 数据库、实体、DAO、配置仓库、简历匹配
+├── ipc/                  # ContentProvider 与 IPC 契约
+├── service/              # 控制端前台保活服务
+├── ui/                   # Material 3 Expressive 控制端（Compose）
 │   ├── MainActivity.kt
-│   ├── screens/          # 仪表盘 / 配置 / 黑名单 / 关于
-│   └── theme/
+│   ├── screens/          # 仪表盘 / 配置 / 简历 / 黑名单 / 关于
+│   └── theme/            # 色彩、形状、字体主题
+├── util/                 # 简历文件解析（PDF / DOCX / TXT）
 └── xposed/               # Hook 注入端
     ├── HookMain.kt       # LSPosed 入口
-    ├── BossHookEngine.kt # 页面状态机与自动化引擎
-    └── helper/           # 过滤引擎 / 滚动 / 悬浮窗 / IPC 客户端 / 防风控
+    ├── BossHookEngine.kt # 页面状态机、AI 聊天、发简历、自动化
+    └── helper/           # 过滤 / 直投 / 聊天辅助 / 悬浮窗 / IPC / 防风控
+
+standalone/               # Zygisk 独立版（native + DEX 载荷 + 精简 Xposed API）
+tools/                    # 发布、Zygisk 构建脚本
+xposed-repo/              # Xposed Modules Repo 元数据
 ```
-
-## ❤️ 支持作者
-
-如果这个项目对你有帮助，欢迎请作者喝杯咖啡。应用内「关于」页已内置微信与支付宝赞赏码，点击即可放大扫码。
-
-## 🙏 开源致谢
-
-本项目站在这些优秀开源项目的肩膀上，向所有原作者与社区贡献者致敬：
-
-- **Xposed Framework / XposedBridge API** —— 作者 [rovo89](https://github.com/rovo89) 及社区贡献者，Apache License 2.0。为本模块提供 Hook 基础 API。
-- **LSPosed** —— [LSPosed Developers](https://github.com/LSPosed/LSPosed)，GPL-3.0。现代 Xposed 框架实现与模块加载环境。
-- **AndroidX / Jetpack Compose / Material Components for Android** —— Google，Apache License 2.0。控制端界面与 Material 3 设计体系。
-- **Room Persistence Library** —— Google，Apache License 2.0。本地日志、统计、黑名单与去重数据存储。
-- **Kotlin / Kotlin Coroutines** —— JetBrains，Apache License 2.0。
-- 图标设计：作者 **苏格拉没有底寻雾启示** 原创设计。
 
 ## 🛡️ 安全使用建议
 
 - **设备或账号已被平台限制时，本模块无法解除限制**，请通过 BOSS 官方渠道申诉，不要在同一设备上反复尝试。
 - 每日投递建议控制在 **20-40 次**，不要长期跑满官方上限。
-- 操作间隔建议 **4-9 秒**，并开启「随机长休息」与「运行时段」（如 9-23 点）。
+- 操作间隔建议 **4-9 秒**，并开启「随机长休息」与「运行时段」。
 - 自定义招呼语建议准备多条，用单独一行 `---` 分隔，每次随机选择。
 - 不需要悬浮窗时建议关闭，减少 BOSS 界面内的额外 View。
-- 在 LSPosed 中尽量使用隐藏 / DenyList，并配合 Shamiko、Zygisk Next 等环境；不要给 BOSS 授予无关权限。
+- 在 LSPosed 中尽量使用隐藏 / DenyList，并配合 Shamiko、Zygisk Next 等环境。
 - 自动化操作存在账号与设备风控风险，请自行评估并遵守平台规则。
 
 ## ⚠️ 免责声明
 
 1. 本模块仅用于个人学习与求职效率提升，不得用于商业用途或恶意刷量。
 2. 自动化操作可能触发 BOSS 直聘账号风控，请合理设置随机延迟与每日上限。
-3. 本项目与 BOSS 直聘官方无任何关联，因使用本模块产生的一切后果由使用者自行承担。
-4. 请遵守所在地区法律法规及目标应用的用户协议。
+3. AI 生成内容可能存在错误，发送前请自行评估；因 AI 回复产生的一切后果由使用者自行承担。
+4. 本项目与 BOSS 直聘官方无任何关联，因使用本模块产生的一切后果由使用者自行承担。
+5. 请遵守所在地区法律法规及目标应用的用户协议。
+
+## 🙏 开源致谢
+
+- **Xposed Framework / XposedBridge API** —— rovo89 及社区贡献者，Apache License 2.0。
+- **LSPosed / LSPlant** —— LSPosed Developers，GPL-3.0 / LGPL-3.0。
+- **Dobby** —— LSPosed / jmpews，Apache License 2.0。
+- **AndroidX / Jetpack Compose / Material Components** —— Google，Apache License 2.0。
+- **Apache PDFBox Android** —— Tom Roush，Apache License 2.0。
+- **Room / Kotlin / Kotlin Coroutines** —— Google / JetBrains，Apache License 2.0。
+- 图标与界面设计：作者 **苏格拉没有底寻雾启示** 原创设计。
 
 ## 📄 License
 

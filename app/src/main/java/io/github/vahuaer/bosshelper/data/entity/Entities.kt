@@ -53,3 +53,48 @@ data class ConfigProfileEntity(
     val maxDelayMs: String,
     val recruiterStatuses: String = ""
 )
+
+@Entity(tableName = "resumes")
+data class ResumeEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val fileName: String = "",
+    val fileType: String = "",
+    val rawText: String,
+    val coreSkills: String = "",
+    val workExperience: String = "",
+    val education: String = "",
+    val summary: String = "",
+    val targetJobKeywords: String = "",
+    val isDefault: Boolean = false,
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "delivery_records")
+data class DeliveryRecordEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val jobKey: String,
+    val jobTitle: String,
+    val companyName: String,
+    val salary: String = "",
+    val region: String = "",
+    val timestamp: Long = System.currentTimeMillis(),
+    val status: String = "delivered", // delivered, rejected, declined, interview, send_resume, replied
+    val note: String = "",
+    val resumeName: String = "",
+    val friendId: String = "",
+    val jobId: String = "",
+    val statusUpdatedAt: Long = 0L
+)
+
+@Entity(tableName = "chat_messages")
+data class ChatMessageEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val friendId: String = "",
+    val companyName: String = "",
+    val jobTitle: String = "",
+    val role: String, // me / hr
+    val content: String,
+    val timestamp: Long = System.currentTimeMillis()
+)

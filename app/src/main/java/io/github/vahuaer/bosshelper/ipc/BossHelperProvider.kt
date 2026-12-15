@@ -8,12 +8,20 @@ import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
 import android.os.Bundle
+import io.github.vahuaer.bosshelper.ai.AiConfigStore
+import io.github.vahuaer.bosshelper.ai.AiService
+import io.github.vahuaer.bosshelper.ai.ChatTurn
 import io.github.vahuaer.bosshelper.data.AppDatabase
 import io.github.vahuaer.bosshelper.data.ConfigRepository
-import io.github.vahuaer.bosshelper.data.entity.DeliveryLogEntity
+import io.github.vahuaer.bosshelper.data.ResumeMatcher
+import io.github.vahuaer.bosshelper.data.entity.ChatMessageEntity
 import io.github.vahuaer.bosshelper.data.entity.DeliveredJobEntity
+import io.github.vahuaer.bosshelper.data.entity.DeliveryLogEntity
+import io.github.vahuaer.bosshelper.data.entity.DeliveryRecordEntity
 import io.github.vahuaer.bosshelper.data.entity.StatsEntity
 import io.github.vahuaer.bosshelper.service.KeepAliveService
+import org.json.JSONArray
+import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -31,6 +39,10 @@ class BossHelperProvider : ContentProvider() {
         const val METHOD_MARK_DELIVERED = IpcContract.METHOD_MARK_DELIVERED
         const val METHOD_CHECK_DELIVERED = IpcContract.METHOD_CHECK_DELIVERED
         const val METHOD_RESET_STATS = IpcContract.METHOD_RESET_STATS
+        const val METHOD_RECORD_CHAT = IpcContract.METHOD_RECORD_CHAT
+        const val METHOD_AI_CHAT_JUDGE = IpcContract.METHOD_AI_CHAT_JUDGE
+        const val METHOD_UPDATE_DELIVERY_STATUS = IpcContract.METHOD_UPDATE_DELIVERY_STATUS
+        const val METHOD_GET_RESUMES = IpcContract.METHOD_GET_RESUMES
 
         private const val CODE_CONFIG = 1
         private val uriMatcher = UriMatcher(UriMatcher.NO_MATCH).apply {
@@ -76,6 +88,30 @@ class BossHelperProvider : ContentProvider() {
                 reply.putString("active_hours", prefs.getString(ConfigRepository.KEY_ACTIVE_HOURS, "9-23") ?: "9-23")
                 reply.putBoolean("long_pause_enabled", prefs.getBoolean(ConfigRepository.KEY_LONG_PAUSE, true))
                 reply.putBoolean("network_probe", prefs.getBoolean(ConfigRepository.KEY_NETWORK_PROBE, false))
+                reply.putString("experience_filters", prefs.getString(ConfigRepository.KEY_EXPERIENCE_FILTERS, "") ?: "")
+                reply.putString("education_filters", prefs.getString(ConfigRepository.KEY_EDUCATION_FILTERS, "") ?: "")
+                reply.putBoolean("dedupe_company", prefs.getBoolean(ConfigRepository.KEY_DEDUPE_COMPANY, true))
+                reply.putStringArrayList("delivered_companies", ArrayList(dao.getDeliveredCompanyNamesSync()))
+
+                val resumesArr = JSONArray()
+                for (resume in dao.getResumesSync()) {
+                    resumesArr.put(
+                        JSONObject()
+                            .put("id", resume.id)
+                            .put("name", resume.name)
+                            .put("targetJobKeywords", resume.targetJobKeywords)
+                            .put("coreSkills", resume.coreSkills)
+                            .put("isDefault", resume.isDefault)
+                    )
+                }
+                reply.putString("resumes_json", resumesArr.toString())
+
+                val aiConfig = AiConfigStore.load(ctx)
+                reply.putBoolean("ai_chat_enabled", aiConfig.chatEnabled)
+                reply.putBoolean("ai_auto_reply", aiConfig.autoReply)
+                reply.putBoolean("ai_auto_send_resume", aiConfig.autoSendResume)
+                reply.putBoolean("ai_local_reject", aiConfig.localReject)
+                reply.putBoolean("ai_judge_reject", aiConfig.judgeReject)
                 reply.putStringArrayList("black_companies", ArrayList(blackCompanies))
                 reply.putStringArrayList("delivered_keys", ArrayList(deliveredKeys))
 
@@ -151,6 +187,10 @@ class BossHelperProvider : ContentProvider() {
                 val companyName = extras?.getString("company_name") ?: ""
                 val salary = extras?.getString("salary") ?: ""
                 val region = extras?.getString("region") ?: ""
+                val friendId = extras?.getString("friend_id") ?: ""
+                val jobId = extras?.getString("job_id") ?: ""
+                val resumeName = extras?.getString("resume_name") ?: ""
+                val now = System.currentTimeMillis()
                 if (jobKey.isNotBlank()) {
                     dao.insertDeliveredJobSync(
                         DeliveredJobEntity(
@@ -159,10 +199,111 @@ class BossHelperProvider : ContentProvider() {
                             companyName = companyName,
                             salary = salary,
                             region = region,
-                            timestamp = System.currentTimeMillis()
+                            timestamp = now
+                        )
+                    )
+                    dao.insertDeliveryRecordSync(
+                        DeliveryRecordEntity(
+                            jobKey = jobKey,
+                            jobTitle = jobTitle,
+                            companyName = companyName,
+                            salary = salary,
+                            region = region,
+                            timestamp = now,
+                            status = "delivered",
+                            friendId = friendId,
+                            jobId = jobId,
+                            resumeName = resumeName
                         )
                     )
                 }
+                reply.putBoolean("ok", true)
+            }
+
+            METHOD_RECORD_CHAT -> {
+                val friendId = extras?.getString("friend_id") ?: ""
+                val companyName = extras?.getString("company_name") ?: ""
+                val jobTitle = extras?.getString("job_title") ?: ""
+                val role = extras?.getString("role") ?: "hr"
+                val content = extras?.getString("content") ?: ""
+                if (content.isNotBlank()) {
+                    dao.insertChatMessageSync(
+                        ChatMessageEntity(
+                            friendId = friendId,
+                            companyName = companyName,
+                            jobTitle = jobTitle,
+                            role = role,
+                            content = content.trim().take(1000),
+                            timestamp = System.currentTimeMillis()
+                        )
+                    )
+                    dao.trimChatMessagesSync()
+                }
+                reply.putBoolean("ok", true)
+            }
+
+            METHOD_AI_CHAT_JUDGE -> {
+                val friendId = extras?.getString("friend_id") ?: ""
+                val companyName = extras?.getString("company_name") ?: ""
+                val jobTitle = extras?.getString("job_title") ?: ""
+                val messagesJson = extras?.getString("messages_json") ?: "[]"
+                val result = handleAiChatJudge(
+                    ctx, dao, friendId, companyName, jobTitle, messagesJson
+                )
+                reply.putBoolean("ok", true)
+                reply.putString("judgment_json", result.first)
+                reply.putString("resume_name", result.second)
+            }
+
+            METHOD_UPDATE_DELIVERY_STATUS -> {
+                val friendId = extras?.getString("friend_id") ?: ""
+                val companyName = extras?.getString("company_name") ?: ""
+                val jobTitle = extras?.getString("job_title") ?: ""
+                val status = extras?.getString("status") ?: "delivered"
+                val note = extras?.getString("note") ?: ""
+                val resumeName = extras?.getString("resume_name") ?: ""
+                val now = System.currentTimeMillis()
+                if (friendId.isNotBlank() || companyName.isNotBlank()) {
+                    dao.updateDeliveryStatusSync(friendId, companyName, status, note, now)
+                }
+                // 如果历史记录不存在（例如升级前已投递），补一条记录以便统计
+                if (jobTitle.isNotBlank() || companyName.isNotBlank()) {
+                    val existing = dao.getDeliveryRecordsSync().any {
+                        (friendId.isNotBlank() && it.friendId == friendId) ||
+                            (companyName.isNotBlank() && it.companyName == companyName)
+                    }
+                    if (!existing) {
+                        dao.insertDeliveryRecordSync(
+                            DeliveryRecordEntity(
+                                jobKey = "$companyName|$jobTitle",
+                                jobTitle = jobTitle,
+                                companyName = companyName,
+                                timestamp = now,
+                                status = status,
+                                note = note,
+                                resumeName = resumeName,
+                                friendId = friendId,
+                                statusUpdatedAt = now
+                            )
+                        )
+                    }
+                }
+                reply.putBoolean("ok", true)
+            }
+
+            METHOD_GET_RESUMES -> {
+                val resumesArr = JSONArray()
+                for (resume in dao.getResumesSync()) {
+                    resumesArr.put(
+                        JSONObject()
+                            .put("id", resume.id)
+                            .put("name", resume.name)
+                            .put("targetJobKeywords", resume.targetJobKeywords)
+                            .put("coreSkills", resume.coreSkills)
+                            .put("isDefault", resume.isDefault)
+                    )
+                }
+                reply.putString("resumes_json", resumesArr.toString())
                 reply.putBoolean("ok", true)
             }
 
@@ -172,6 +313,88 @@ class BossHelperProvider : ContentProvider() {
             }
         }
         return reply
+    }
+
+    private fun handleAiChatJudge(
+        ctx: android.content.Context,
+        dao: io.github.vahuaer.bosshelper.data.dao.BossDao,
+        friendId: String,
+        companyName: String,
+        jobTitle: String,
+        messagesJson: String
+    ): Pair<String, String> {
+        val resumes = dao.getResumesSync()
+        val resume = ResumeMatcher.findBest(resumes, jobTitle)
+        val resumeName = resume?.name ?: ""
+        val aiConfig = AiConfigStore.load(ctx)
+
+        // 合并界面可见消息到本地聊天记录，去重后取最近 20 条
+        try {
+            val visible = JSONArray(messagesJson)
+            val existing = dao.getRecentChatMessagesSync(friendId, companyName, 20)
+            val known = existing.map { "${it.role}|${it.content}" }.toHashSet()
+            val baseTime = System.currentTimeMillis()
+            for (i in 0 until visible.length()) {
+                val obj = visible.optJSONObject(i) ?: continue
+                val role = obj.optString("role", "hr").let { if (it == "me") "me" else "hr" }
+                val content = obj.optString("content", "").trim()
+                if (content.isBlank()) continue
+                val key = "$role|${content.take(1000)}"
+                if (known.add(key)) {
+                    dao.insertChatMessageSync(
+                        ChatMessageEntity(
+                            friendId = friendId,
+                            companyName = companyName,
+                            jobTitle = jobTitle,
+                            role = role,
+                            content = content.take(1000),
+                            timestamp = baseTime + i
+                        )
+                    )
+                }
+            }
+            dao.trimChatMessagesSync()
+        } catch (_: Throwable) {
+        }
+
+        val recent = dao.getRecentChatMessagesSync(friendId, companyName, 20)
+            .sortedBy { it.timestamp }
+            .map { ChatTurn(role = it.role, content = it.content) }
+
+        if (!AiConfigStore.isConfigured(aiConfig)) {
+            return JSONObject()
+                .put("action", "continue")
+                .put("reply", "")
+                .put("reason", "AI 未配置")
+                .put("error", "not_configured")
+                .toString() to resumeName
+        }
+
+        return try {
+            val judgment = AiService.judgeChat(
+                config = aiConfig,
+                resume = resume,
+                jobTitle = jobTitle,
+                companyName = companyName,
+                messages = recent
+            )
+            JSONObject()
+                .put("action", judgment.action)
+                .put("reply", judgment.reply)
+                .put("reason", judgment.reason)
+                .put("interview", judgment.interview)
+                .put("send_resume", judgment.sendResume)
+                .put("rejected", judgment.rejected)
+                .put("declined", judgment.declined)
+                .toString() to resumeName
+        } catch (t: Throwable) {
+            JSONObject()
+                .put("action", "continue")
+                .put("reply", "")
+                .put("reason", t.message ?: "AI 调用失败")
+                .put("error", "request_failed")
+                .toString() to resumeName
+        }
     }
 
     private fun ensureTodayStats(dao: io.github.vahuaer.bosshelper.data.dao.BossDao): StatsEntity {

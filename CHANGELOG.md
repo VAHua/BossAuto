@@ -1,5 +1,47 @@
 # Changelog
 
+## [1.3.15] - 2026-12-15
+
+### 新增
+- **简历中心（新标签页）**：
+  - 支持上传 PDF / DOCX / TXT 简历（PDF 使用 PDFBox Android，DOCX 本地解析 XML）
+  - 支持多份简历、设置默认简历、目标岗位关键词匹配
+  - AI 自动分析核心技能、工作经验、教育背景并生成总结
+  - 一键基于简历生成个性化自我介绍，可替换或追加到自定义招呼语池
+- **AI 设置与聊天处理**：
+  - 支持硅基流动 / 讯飞星火 / 火山引擎 / 任意 OpenAI 兼容接口
+  - 可配置 Base URL、API Key、模型，并支持测试连接
+  - AI 输出结构化判断：`continue` / `hr_rejected` / `declined` / `interview` / `send_resume`
+  - 结合简历 + 岗位名 + 最近 20 条聊天记录生成个性化回复
+  - 本地规则 + AI 双重识别拒绝/婉拒，拒绝只记录不回复
+  - HR 提到“简历/附件”时自动点击发简历/同意，并按岗位匹配多份简历
+- **官方经验/学历筛选**：
+  - 配置页新增 BOSS 官方经验要求、学历要求多选 Chips
+  - 列表卡片、详情页、Adapter 数据三路提取标签并过滤
+- **同公司去重**：
+  - 本地缓存已投递公司，默认同一公司只投递一次（可在配置页关闭）
+- **投递数据分析**：
+  - 新增 `delivery_records` 表记录投递与状态（已投递/已回复/已发简历/约面试/拒绝/婉拒）
+  - 仪表盘新增投递分析卡片：近 7 天趋势、岗位 TOP5、地区 TOP5、状态统计
+  - 点击可查看近 14 天趋势、岗位 TOP10、地区 TOP10
+- **Material 3 Expressive UI 重构**：
+  - 新增大圆角 Shapes、Expressive Typography、Tertiary 色彩与渐变卡片
+  - 重做仪表盘主控卡、统计卡、分析卡片、配置分组卡片、简历卡片与导航栏
+  - 新增 5 项底部导航：仪表盘 / 配置 / 简历 / 黑名单 / 关于
+
+### 重构
+- 新增 `IpcContract` 更多方法：`record_chat`、`ai_chat_judge`、`update_delivery_status`、`get_resumes`
+- 新增 `AiService`、`AiConfigStore`、`ResumeParser`、`ResumeMatcher`、`ChatHelper`
+- `BossHookEngine` 支持聊天页消息提取、AI 异步判断、自动发简历状态机
+- `BossHookEngine` 支持在打招呼弹层写入自定义/AI 生成的招呼语后再发送
+- `NetworkProbe` 与共享 IPC 常量继续兼容 LSPosed 与 Zygisk 双入口
+
+### 说明
+- AI 聊天处理在聊天页打开时生效（例如点击沟通后进入聊天页，或手动打开会话）；当前不会主动遍历消息列表
+- 旧版 `.doc` 暂不支持，请另存为 `.docx` / PDF / TXT
+- Zygisk 独立版同步包含全部新增 Hook 功能，控制端 APK 仍需安装
+- 设备或账号已被平台限制时，本模块无法解除限制
+
 ## [1.3.14] - 2026-12-14
 
 ### 新增

@@ -17,6 +17,7 @@ import de.robv.android.xposed.XposedHelpers
 import io.github.vahuaer.bosshelper.data.ConfigRepository
 import io.github.vahuaer.bosshelper.xposed.helper.AdapterDataExtractor
 import io.github.vahuaer.bosshelper.xposed.helper.AntiBanHelper
+import io.github.vahuaer.bosshelper.xposed.helper.ChatHelper
 import io.github.vahuaer.bosshelper.xposed.helper.DirectApplyHelper
 import io.github.vahuaer.bosshelper.xposed.helper.F1ListRefresher
 import io.github.vahuaer.bosshelper.xposed.helper.InAppFloatingOverlay
@@ -28,6 +29,7 @@ import java.lang.ref.WeakReference
 import java.util.Calendar
 import java.util.Collections
 import java.util.HashSet
+import org.json.JSONObject
 
 object BossHookEngine {
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -48,6 +50,8 @@ object BossHookEngine {
         val salaryText: String,
         val regionText: String,
         val recruiterStatus: String = "",
+        val experience: String = "",
+        val education: String = "",
         val enterTimestamp: Long = System.currentTimeMillis()
     )
 
@@ -68,6 +72,17 @@ object BossHookEngine {
 
     // 在聊天页停留计数器，用于发送打招呼后自动返回
     private var chatStayTicks = 0
+    // AI 聊天处理状态
+    private var aiChatPending = false
+    private var aiChatPendingAt = 0L
+    private var lastChatHandledSignature = ""
+    private var aiChatBackPending = false
+    private var pendingResumeSendName: String? = null
+    private var pendingResumeSendStep = 0
+    private var pendingResumeSendAt = 0L
+    private var lastAppliedJobTitle = ""
+    private var lastAppliedCompany = ""
+    private var lastAppliedFriendId = ""
     // 在详情页停留计数器，避免卡死在详情页
     private var detailStayTicks = 0
     // 列表页未识别到卡片 / 无法滚动的连续循环次数
@@ -412,6 +427,19 @@ object BossHookEngine {
         val rootView = activity.window?.decorView ?: return
         val className = activity.javaClass.name
 
+        // 发送简历流程可能跨页面（聊天页 -> 简历选择页），优先继续状态机
+        if (pendingResumeSendName != null) {
+            handleResumeSendStep(activity, rootView, config)
+            return
+        }
+        if (aiChatBackPending) {
+            aiChatBackPending = false
+            chatStayTicks = 0
+            pendingJob = null
+            performSafeBack(activity)
+            return
+        }
+
         // 1. 官方上限 / 风控弹窗检测（命中即自动停止）
         if (detectBossDailyLimit(activity, rootView)) {
             return
@@ -422,12 +450,20 @@ object BossHookEngine {
         if (sendBtn != null) {
             if (!greetingSent) {
                 greetingSent = true
+                val custom = ConfigRepository.pickRandomGreeting(config.customGreeting)
+                if (custom.isNotBlank()) {
+                    ChatHelper.fillInput(rootView, custom)
+                }
                 performViewOrTouchClick(sendBtn)
                 currentStatusHint = "已自动发送打招呼消息..."
                 recordEvent(
                     activity,
                     type = "INFO",
-                    message = "检测到打招呼面板，已自动点击[发送]"
+                    message = if (custom.isNotBlank()) {
+                        "检测到打招呼面板，已写入自定义招呼语并点击[发送]"
+                    } else {
+                        "检测到打招呼面板，已自动点击[发送]"
+                    }
                 )
                 updateOverlay(activity, true)
             } else {
@@ -560,15 +596,302 @@ object BossHookEngine {
     }
 
     private fun handleChatPage(activity: Activity, config: JobFilterEngine.FilterConfig) {
-        chatStayTicks++
-        currentStatusHint = "已发起沟通，准备返回列表..."
-        updateOverlay(activity, true)
+        val rootView = activity.window?.decorView ?: return
+        val snapshot = IpcClient.cachedSnapshot()
 
-        if (config.autoBackAfterGreet || chatStayTicks >= 1) {
+        if (pendingResumeSendName != null) {
+            handleResumeSendStep(activity, rootView, config)
+            return
+        }
+
+        if (aiChatBackPending) {
+            aiChatBackPending = false
             chatStayTicks = 0
             pendingJob = null
-            XposedBridge.log("BOSS Auto: Navigating back from chat page to job list.")
             performSafeBack(activity)
+            return
+        }
+
+        if (aiChatPending) {
+            val now = System.currentTimeMillis()
+            if (now - aiChatPendingAt > 90_000L) {
+                aiChatPending = false
+                recordEvent(activity, "WARN", "AI 分析超时，跳过本次聊天处理")
+            } else {
+                currentStatusHint = "AI 分析聊天中..."
+                updateOverlay(activity, true)
+                return
+            }
+        }
+
+        val jobTitle = lastAppliedJobTitle.ifBlank { ChatHelper.extractJobTitle(rootView) }
+        val company = lastAppliedCompany
+        val friendId = lastAppliedFriendId
+        val messages = ChatHelper.extractMessages(rootView, jobTitle, company)
+        val lastHr = ChatHelper.lastHrMessage(messages)
+        val signature = buildChatSignature(messages)
+
+        if (signature.isNotBlank() && signature == lastChatHandledSignature) {
+            chatStayTicks++
+            if (config.autoBackAfterGreet || chatStayTicks >= 1) {
+                chatStayTicks = 0
+                pendingJob = null
+                performSafeBack(activity)
+            }
+            return
+        }
+
+        // 没有识别到 HR 消息（只有自己的招呼语或岗位卡片），不调用 AI，直接返回
+        if (lastHr.isBlank()) {
+            chatStayTicks++
+            if (config.autoBackAfterGreet || chatStayTicks >= 1) {
+                chatStayTicks = 0
+                pendingJob = null
+                performSafeBack(activity)
+            }
+            return
+        }
+
+        // 本地拒绝/婉拒识别：只记录不回复
+        val localReject = snapshot?.aiLocalReject ?: true
+        if (localReject) {
+            val reject = ChatHelper.detectRejection(lastHr)
+            if (reject != null) {
+                lastChatHandledSignature = signature
+                IpcClient.updateDeliveryStatus(
+                    activity, friendId, company, jobTitle,
+                    reject.status, "HR回复: ${lastHr.take(60)}"
+                )
+                recordEvent(
+                    activity,
+                    "WARN",
+                    "识别到 HR ${if (reject.status == "rejected") "拒绝" else "婉拒"}（${reject.reason}），仅记录不回复"
+                )
+                aiChatBackPending = true
+                return
+            }
+        }
+
+        val mentionsResume = ChatHelper.containsResumeRequest(lastHr)
+        val aiEnabled = snapshot?.aiChatEnabled == true &&
+            (snapshot.aiAutoReply || snapshot.aiJudgeReject)
+
+        if (!aiEnabled) {
+            if (mentionsResume && snapshot?.aiAutoSendResume == true) {
+                val resumeName = pickResumeForJob(snapshot.resumes, jobTitle)?.name ?: ""
+                startResumeSend(activity, resumeName, signature, "HR 提到简历")
+                return
+            }
+            chatStayTicks++
+            if (config.autoBackAfterGreet || chatStayTicks >= 1) {
+                chatStayTicks = 0
+                pendingJob = null
+                performSafeBack(activity)
+            }
+            return
+        }
+
+        if (messages.isEmpty() && !mentionsResume) {
+            chatStayTicks++
+            if (config.autoBackAfterGreet || chatStayTicks >= 1) {
+                chatStayTicks = 0
+                pendingJob = null
+                performSafeBack(activity)
+            }
+            return
+        }
+
+        aiChatPending = true
+        aiChatPendingAt = System.currentTimeMillis()
+        currentStatusHint = "AI 分析聊天中..."
+        updateOverlay(activity, true)
+
+        val messagesJson = ChatHelper.toJsonArray(messages)
+        IpcClient.aiChatJudgeAsync(activity, friendId, company, jobTitle, messagesJson) { judgmentJson, resumeNameFromAi ->
+            aiChatPending = false
+            if (activity.isFinishing || activity.isDestroyed) return@aiChatJudgeAsync
+            val obj = try {
+                JSONObject(judgmentJson.ifBlank { "{}" })
+            } catch (t: Throwable) {
+                JSONObject()
+            }
+            val action = obj.optString("action", "continue")
+            val reply = obj.optString("reply", "").trim()
+            val reason = obj.optString("reason", "").trim()
+            val error = obj.optString("error", "").trim()
+            val interview = obj.optBoolean("interview", false)
+            val sendResume = obj.optBoolean("send_resume", false) || action == "send_resume"
+            val rejected = obj.optBoolean("rejected", false) || action == "hr_rejected"
+            val declined = obj.optBoolean("declined", false) || action == "declined"
+            val resumeName = resumeNameFromAi.ifBlank {
+                pickResumeForJob(snapshot?.resumes, jobTitle)?.name ?: ""
+            }
+
+            lastChatHandledSignature = signature
+            recordEvent(
+                activity,
+                "INFO",
+                "AI 判断：$action" +
+                    (if (reason.isNotBlank()) "（${reason.take(60)}）" else "") +
+                    (if (error.isNotBlank()) " 错误=$error" else "")
+            )
+
+            if (rejected || declined) {
+                val status = if (rejected) "rejected" else "declined"
+                IpcClient.updateDeliveryStatus(
+                    activity, friendId, company, jobTitle,
+                    status, "AI: ${reason.take(60)}"
+                )
+                recordEvent(activity, "WARN", "AI 识别 HR ${if (rejected) "拒绝" else "婉拒"}，仅记录不回复")
+                aiChatBackPending = true
+                return@aiChatJudgeAsync
+            }
+
+            if (error.isNotBlank()) {
+                aiChatBackPending = true
+                return@aiChatJudgeAsync
+            }
+
+            val shouldSendResume = (sendResume && snapshot?.aiAutoSendResume != false) ||
+                (mentionsResume && snapshot?.aiAutoSendResume == true)
+            if (shouldSendResume && pendingResumeSendName == null) {
+                IpcClient.updateDeliveryStatus(
+                    activity, friendId, company, jobTitle,
+                    "send_resume", "AI/HR 要求简历", resumeName
+                )
+                if (reply.isNotBlank()) {
+                    val sent = ChatHelper.sendReply(activity.window?.decorView, reply)
+                    if (sent) recordEvent(activity, "INFO", "已发送 AI 回复：${reply.take(40)}")
+                }
+                pendingResumeSendName = resumeName
+                pendingResumeSendStep = 0
+                pendingResumeSendAt = System.currentTimeMillis()
+                currentStatusHint = "准备发送附件简历..."
+                return@aiChatJudgeAsync
+            }
+
+            if (reply.isNotBlank()) {
+                val sent = ChatHelper.sendReply(activity.window?.decorView, reply)
+                if (sent) {
+                    IpcClient.updateDeliveryStatus(
+                        activity, friendId, company, jobTitle,
+                        if (interview) "interview" else "replied", "AI 已回复"
+                    )
+                    recordEvent(activity, "SUCCESS", "已发送 AI 回复：${reply.take(40)}")
+                } else {
+                    recordEvent(activity, "WARN", "AI 回复发送失败（未找到输入框或发送按钮）")
+                }
+            } else if (interview) {
+                IpcClient.updateDeliveryStatus(
+                    activity, friendId, company, jobTitle,
+                    "interview", "AI 识别约面试"
+                )
+                recordEvent(activity, "SUCCESS", "AI 识别到约面试意向，已记录")
+            }
+
+            if (config.autoBackAfterGreet) aiChatBackPending = true
+        }
+    }
+
+    private fun buildChatSignature(messages: List<ChatHelper.ChatMessage>): String {
+        if (messages.isEmpty()) return ""
+        val tail = messages.takeLast(3).joinToString("|") { "${it.role}:${it.text.take(60)}" }
+        return "${messages.size}#${tail.hashCode()}"
+    }
+
+    private fun startResumeSend(
+        activity: Activity,
+        resumeName: String,
+        signature: String,
+        reason: String
+    ) {
+        lastChatHandledSignature = signature
+        pendingResumeSendName = resumeName
+        pendingResumeSendStep = 0
+        pendingResumeSendAt = System.currentTimeMillis()
+        currentStatusHint = "准备发送附件简历..."
+        recordEvent(
+            activity,
+            "INFO",
+            "$reason，准备发送简历：${resumeName.ifBlank { "默认简历" }}"
+        )
+        updateOverlay(activity, true)
+    }
+
+    private fun handleResumeSendStep(
+        activity: Activity,
+        rootView: View,
+        config: JobFilterEngine.FilterConfig
+    ) {
+        val resumeName = pendingResumeSendName ?: return
+        val now = System.currentTimeMillis()
+        if (now - pendingResumeSendAt > 30_000L) {
+            pendingResumeSendName = null
+            pendingResumeSendStep = 0
+            recordEvent(activity, "WARN", "发送简历超时，已放弃")
+            aiChatBackPending = true
+            return
+        }
+        updateOverlay(activity, true)
+
+        when (pendingResumeSendStep) {
+            0 -> {
+                val entry = ChatHelper.findResumeSendEntry(rootView)
+                if (entry != null && performViewOrTouchClick(entry)) {
+                    pendingResumeSendStep = 255
+                    currentStatusHint = "已点击发简历，等待选择简历..."
+                    recordEvent(activity, "INFO", "检测到发简历/同意入口，已点击")
+                } else {
+                    recordEvent(activity, "WARN", "未找到发简历/同意入口，跳过发送简历")
+                    IpcClient.updateDeliveryStatus(
+                        activity, lastAppliedFriendId, lastAppliedCompany, lastAppliedJobTitle,
+                        "send_resume", "未找到发简历入口", resumeName
+                    )
+                    pendingResumeSendName = null
+                    pendingResumeSendStep = 0
+                    aiChatBackPending = true
+                }
+            }
+            255 -> {
+                // 等待页面切换/简历选择页出现
+                val switched = !isChatPage(activity.javaClass.name, rootView)
+                if (ChatHelper.selectResumeByName(rootView, resumeName)) {
+                    pendingResumeSendStep = 2
+                    recordEvent(activity, "INFO", "已选择简历：${resumeName.ifBlank { "默认简历" }}")
+                } else if (now - pendingResumeSendAt > 3500L) {
+                    // 没找到选择页：尝试直接点确认（部分版本点击“发简历”后直接发送默认简历）
+                    if (switched) {
+                        pendingResumeSendStep = 2
+                    } else {
+                        recordEvent(activity, "WARN", "未找到简历选择项，跳过发送简历")
+                        pendingResumeSendName = null
+                        pendingResumeSendStep = 0
+                        aiChatBackPending = true
+                    }
+                }
+            }
+            else -> {
+                if (ChatHelper.clickConfirmSend(rootView)) {
+                    recordEvent(activity, "SUCCESS", "已发送附件简历：${resumeName.ifBlank { "默认简历" }}")
+                    IpcClient.updateDeliveryStatus(
+                        activity, lastAppliedFriendId, lastAppliedCompany, lastAppliedJobTitle,
+                        "send_resume", "已发送简历", resumeName
+                    )
+                    pendingResumeSendName = null
+                    pendingResumeSendStep = 0
+                    aiChatBackPending = true
+                } else if (now - pendingResumeSendAt > 6000L) {
+                    // 某些版本选择简历后会自动发送
+                    recordEvent(activity, "INFO", "简历选择后未找到确认按钮，按已发送处理")
+                    IpcClient.updateDeliveryStatus(
+                        activity, lastAppliedFriendId, lastAppliedCompany, lastAppliedJobTitle,
+                        "send_resume", "已选择简历", resumeName
+                    )
+                    pendingResumeSendName = null
+                    pendingResumeSendStep = 0
+                    aiChatBackPending = true
+                }
+            }
         }
     }
 
@@ -598,6 +921,10 @@ object BossHookEngine {
         val regionText = currentPending?.regionText ?: extractRegionText(nodes)
         val recruiterStatus = currentPending?.recruiterStatus?.takeIf { it.isNotBlank() }
             ?: extractRecruiterStatus(nodes)
+        val experience = currentPending?.experience?.takeIf { it.isNotBlank() }
+            ?: extractExperienceFromNodes(nodes)
+        val education = currentPending?.education?.takeIf { it.isNotBlank() }
+            ?: extractEducationFromNodes(nodes)
         val jobKey = currentPending?.jobKey ?: "$jobTitle|$companyName|$salaryText"
 
         // 拼接详情页所有描述文字用于“岗位详情排除关键词”与“包含关键词”校验
@@ -628,7 +955,9 @@ object BossHookEngine {
             detailText = detailFullText,
             config = config,
             checkDetail = true,
-            recruiterStatus = recruiterStatus
+            recruiterStatus = recruiterStatus,
+            experience = experience,
+            education = education
         )
 
         if (!passed) {
@@ -650,6 +979,10 @@ object BossHookEngine {
             val clicked = performViewOrTouchClick(communicateBtn)
             if (clicked) {
                 deliveredJobKeys.add(jobKey)
+                lastAppliedJobTitle = jobTitle
+                lastAppliedCompany = companyName
+                lastAppliedFriendId = ""
+                lastChatHandledSignature = ""
                 IpcClient.markDelivered(
                     context = activity,
                     jobKey = jobKey,
@@ -761,13 +1094,18 @@ object BossHookEngine {
             }
 
             // 列表卡片预检（名称包含词、名称排除词、薪酬区间、地区、公司黑名单）
+            val cardText = collectViewText(card.cardContainer)
+            val cardExperience = extractExperienceFromText(cardText)
+            val cardEducation = extractEducationFromText(cardText)
             val (cardPassed, reason) = JobFilterEngine.checkListCard(
                 jobTitle = card.jobTitle,
                 companyName = card.companyName,
                 region = card.regionText,
                 salaryText = card.salaryText,
                 config = config,
-                recruiterStatus = card.recruiterStatus
+                recruiterStatus = card.recruiterStatus,
+                experience = cardExperience,
+                education = cardEducation
             )
 
             if (!cardPassed) {
@@ -798,7 +1136,9 @@ object BossHookEngine {
                 companyName = card.companyName,
                 salaryText = card.salaryText,
                 regionText = card.regionText,
-                recruiterStatus = card.recruiterStatus
+                recruiterStatus = card.recruiterStatus,
+                experience = cardExperience,
+                education = cardEducation
             )
 
             val clicked = performViewOrTouchClick(card.cardContainer)
@@ -987,6 +1327,9 @@ object BossHookEngine {
                 cardView?.let { extractRecruiterStatusFromView(it) } ?: ""
             }
             val company = job.company.ifBlank { "未知公司" }
+            val viewText = cardView?.let { collectViewText(it) } ?: ""
+            val experience = job.experience.ifBlank { extractExperienceFromText(viewText) }
+            val education = job.education.ifBlank { extractEducationFromText(viewText) }
 
             val hasDetailText = job.detailText.isNotBlank()
             val (passed, reason) = JobFilterEngine.shouldApply(
@@ -997,7 +1340,9 @@ object BossHookEngine {
                 detailText = job.detailText,
                 config = config,
                 checkDetail = hasDetailText,
-                recruiterStatus = status
+                recruiterStatus = status,
+                experience = experience,
+                education = education
             )
             val detailSkipped = hasDetailRules && !hasDetailText
 
@@ -1044,13 +1389,20 @@ object BossHookEngine {
                     directApplyInFlight = false
                     if (success) {
                         deliveredJobKeys.add(callbackJobKey)
+                        lastAppliedJobTitle = callbackTitle
+                        lastAppliedCompany = callbackCompany
+                        lastAppliedFriendId = job.friendId
+                        lastChatHandledSignature = ""
                         IpcClient.markDelivered(
                             context = activity,
                             jobKey = callbackJobKey,
                             jobTitle = callbackTitle,
                             companyName = callbackCompany,
                             salary = callbackSalary,
-                            region = callbackRegion
+                            region = callbackRegion,
+                            friendId = job.friendId,
+                            jobId = job.jobId,
+                            resumeName = pickResumeForJob(IpcClient.cachedSnapshot()?.resumes, callbackTitle)?.name ?: ""
                         )
                         recordEvent(
                             activity,
@@ -1105,13 +1457,20 @@ object BossHookEngine {
                     currentStatusHint = "极速直投: ${job.jobTitle}"
                     if (performViewOrTouchClick(directButton)) {
                         deliveredJobKeys.add(jobKey)
+                        lastAppliedJobTitle = job.jobTitle
+                        lastAppliedCompany = company
+                        lastAppliedFriendId = job.friendId
+                        lastChatHandledSignature = ""
                         IpcClient.markDelivered(
                             context = activity,
                             jobKey = jobKey,
                             jobTitle = job.jobTitle,
                             companyName = company,
                             salary = job.salary,
-                            region = region
+                            region = region,
+                            friendId = job.friendId,
+                            jobId = job.jobId,
+                            resumeName = pickResumeForJob(IpcClient.cachedSnapshot()?.resumes, job.jobTitle)?.name ?: ""
                         )
                         recordEvent(
                             activity,
@@ -1223,6 +1582,71 @@ object BossHookEngine {
         val nodes = mutableListOf<TextNode>()
         collectVisibleTextNodes(view, nodes)
         return extractRecruiterStatus(nodes)
+    }
+
+    private fun collectViewText(view: View?): String {
+        if (view == null) return ""
+        val nodes = mutableListOf<TextNode>()
+        collectVisibleTextNodes(view, nodes)
+        return nodes.joinToString(" ") { it.text }
+    }
+
+    private fun extractExperienceFromNodes(nodes: List<TextNode>): String {
+        val top = nodes.take(30).joinToString(" ")
+        return extractExperienceFromText(top).ifBlank {
+            extractExperienceFromText(nodes.joinToString(" "))
+        }
+    }
+
+    private fun extractExperienceFromText(text: String): String {
+        val normalized = text.replace(" ", "").replace("·", "")
+        return JobFilterEngine.EXPERIENCE_OPTIONS.firstOrNull { option ->
+            when (option) {
+                "经验不限" -> normalized.contains("经验不限")
+                "应届生" -> normalized.contains("应届")
+                "1年以内" -> normalized.contains("1年以内") || normalized.contains("一年以内")
+                else -> normalized.contains(option)
+            }
+        } ?: ""
+    }
+
+    private fun extractEducationFromNodes(nodes: List<TextNode>): String {
+        val top = nodes.take(30).joinToString(" ")
+        return extractEducationFromText(top).ifBlank {
+            extractEducationFromText(nodes.joinToString(" "))
+        }
+    }
+
+    private fun extractEducationFromText(text: String): String {
+        val normalized = text.replace(" ", "").replace("·", "")
+        return JobFilterEngine.EDUCATION_OPTIONS.firstOrNull { option ->
+            when (option) {
+                "学历不限" -> normalized.contains("学历不限")
+                "中专/中技" -> normalized.contains("中专") || normalized.contains("中技")
+                else -> normalized.contains(option)
+            }
+        } ?: ""
+    }
+
+    private fun pickResumeForJob(
+        resumes: List<IpcClient.ResumeInfo>?,
+        jobTitle: String
+    ): IpcClient.ResumeInfo? {
+        if (resumes.isNullOrEmpty()) return null
+        return resumes.maxByOrNull { resume ->
+            var score = if (resume.isDefault) 5 else 0
+            val title = jobTitle.trim()
+            for (kw in ConfigRepository.splitKeywords(resume.targetJobKeywords)) {
+                if (kw.isNotBlank() && title.contains(kw, ignoreCase = true)) score += 30
+            }
+            for (kw in ConfigRepository.splitKeywords(resume.name)) {
+                if (kw.isNotBlank() && title.contains(kw, ignoreCase = true)) score += 6
+            }
+            for (kw in ConfigRepository.splitKeywords(resume.coreSkills)) {
+                if (kw.isNotBlank() && title.contains(kw, ignoreCase = true)) score += 10
+            }
+            score
+        }
     }
 
     /**
@@ -1639,7 +2063,7 @@ object BossHookEngine {
 
     // ==================== 模拟点击、返回 ====================
 
-    private fun performViewOrTouchClick(target: View): Boolean {
+    fun performViewOrTouchClick(target: View): Boolean {
         try {
             if (target.isClickable && target.performClick()) {
                 return true

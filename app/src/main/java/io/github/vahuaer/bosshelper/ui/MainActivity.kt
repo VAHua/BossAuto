@@ -11,6 +11,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -28,6 +29,7 @@ import io.github.vahuaer.bosshelper.ui.screens.AboutScreen
 import io.github.vahuaer.bosshelper.ui.screens.BlacklistScreen
 import io.github.vahuaer.bosshelper.ui.screens.DashboardScreen
 import io.github.vahuaer.bosshelper.ui.screens.FilterConfigScreen
+import io.github.vahuaer.bosshelper.ui.screens.ResumeScreen
 import io.github.vahuaer.bosshelper.ui.theme.BossAutoTheme
 
 class MainActivity : ComponentActivity() {
@@ -60,10 +62,13 @@ class MainActivity : ComponentActivity() {
 
                 val stats by dao.getStats().collectAsState(initial = null)
                 val logs by dao.getLogs().collectAsState(initial = emptyList())
+                val deliveryRecords by dao.getDeliveryRecords().collectAsState(initial = emptyList())
 
                 Scaffold(
                     bottomBar = {
-                        NavigationBar {
+                        NavigationBar(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+                        ) {
                             NavigationBarItem(
                                 icon = { Icon(Icons.Default.Home, contentDescription = "仪表盘") },
                                 label = { Text("仪表盘") },
@@ -80,6 +85,16 @@ class MainActivity : ComponentActivity() {
                                 selected = currentRoute == "config",
                                 onClick = {
                                     navController.navigate("config") {
+                                        launchSingleTop = true
+                                    }
+                                }
+                            )
+                            NavigationBarItem(
+                                icon = { Icon(Icons.Default.Person, contentDescription = "简历") },
+                                label = { Text("简历") },
+                                selected = currentRoute == "resume",
+                                onClick = {
+                                    navController.navigate("resume") {
                                         launchSingleTop = true
                                     }
                                 }
@@ -112,8 +127,9 @@ class MainActivity : ComponentActivity() {
                         startDestination = "dashboard",
                         modifier = Modifier.padding(innerPadding)
                     ) {
-                        composable("dashboard") { DashboardScreen(stats, logs) }
+                        composable("dashboard") { DashboardScreen(stats, logs, deliveryRecords) }
                         composable("config") { FilterConfigScreen() }
+                        composable("resume") { ResumeScreen() }
                         composable("blacklist") { BlacklistScreen() }
                         composable("about") { AboutScreen() }
                     }

@@ -17,12 +17,18 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.vahuaer.bosshelper.BossApplication
+import io.github.vahuaer.bosshelper.ai.AiConfig
+import io.github.vahuaer.bosshelper.ai.AiConfigStore
+import io.github.vahuaer.bosshelper.ai.AiService
 import io.github.vahuaer.bosshelper.data.ConfigRepository
 import io.github.vahuaer.bosshelper.data.entity.ConfigProfileEntity
 import io.github.vahuaer.bosshelper.xposed.helper.JobFilterEngine
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun FilterConfigScreen() {
     val context = LocalContext.current
@@ -91,6 +97,37 @@ fun FilterConfigScreen() {
     }
     var statusExpanded by remember { mutableStateOf(false) }
 
+    var selectedExperience by remember {
+        mutableStateOf(
+            ConfigRepository.splitKeywords(
+                prefs.getString(ConfigRepository.KEY_EXPERIENCE_FILTERS, "") ?: ""
+            ).toSet()
+        )
+    }
+    var selectedEducation by remember {
+        mutableStateOf(
+            ConfigRepository.splitKeywords(
+                prefs.getString(ConfigRepository.KEY_EDUCATION_FILTERS, "") ?: ""
+            ).toSet()
+        )
+    }
+    var dedupeCompany by remember {
+        mutableStateOf(prefs.getBoolean(ConfigRepository.KEY_DEDUPE_COMPANY, true))
+    }
+
+    val initialAi = remember { AiConfigStore.load(context) }
+    var aiProvider by remember { mutableStateOf(initialAi.provider) }
+    var aiBaseUrl by remember { mutableStateOf(initialAi.baseUrl) }
+    var aiApiKey by remember { mutableStateOf(initialAi.apiKey) }
+    var aiModel by remember { mutableStateOf(initialAi.model) }
+    var aiChatEnabled by remember { mutableStateOf(initialAi.chatEnabled) }
+    var aiAutoReply by remember { mutableStateOf(initialAi.autoReply) }
+    var aiAutoSendResume by remember { mutableStateOf(initialAi.autoSendResume) }
+    var aiLocalReject by remember { mutableStateOf(initialAi.localReject) }
+    var aiJudgeReject by remember { mutableStateOf(initialAi.judgeReject) }
+    var aiTesting by remember { mutableStateOf(false) }
+    var aiTestMessage by remember { mutableStateOf("") }
+
     var newProfileName by remember { mutableStateOf("") }
     var showProfileDialog by remember { mutableStateOf(false) }
 
@@ -109,6 +146,9 @@ fun FilterConfigScreen() {
             .putString(ConfigRepository.KEY_MAX_DELAY, maxDelayMs)
             .putString(ConfigRepository.KEY_ACTIVE_HOURS, activeHours)
             .putBoolean(ConfigRepository.KEY_LONG_PAUSE, longPauseEnabled)
+            .putString(ConfigRepository.KEY_EXPERIENCE_FILTERS, selectedExperience.joinToString(","))
+            .putString(ConfigRepository.KEY_EDUCATION_FILTERS, selectedEducation.joinToString(","))
+            .putBoolean(ConfigRepository.KEY_DEDUPE_COMPANY, dedupeCompany)
             .putString(ConfigRepository.KEY_RECRUITER_STATUS, selectedStatuses.joinToString(","))
             .putBoolean(ConfigRepository.KEY_FAST_MODE, fastMode)
             .putBoolean(ConfigRepository.KEY_DIRECT_APPLY, directApply)
@@ -116,6 +156,20 @@ fun FilterConfigScreen() {
             .putBoolean(ConfigRepository.KEY_NETWORK_PROBE, networkProbe)
             .putBoolean(ConfigRepository.KEY_GREETING_BACK, autoBackAfterGreet)
             .commit()
+        AiConfigStore.save(
+            context,
+            AiConfig(
+                provider = aiProvider,
+                baseUrl = aiBaseUrl.trim(),
+                apiKey = aiApiKey.trim(),
+                model = aiModel.trim(),
+                chatEnabled = aiChatEnabled,
+                autoReply = aiAutoReply,
+                autoSendResume = aiAutoSendResume,
+                localReject = aiLocalReject,
+                judgeReject = aiJudgeReject
+            )
+        )
     }
 
     if (showProfileDialog) {
@@ -404,9 +458,72 @@ fun FilterConfigScreen() {
             )
         }
 
-        // ---------- 5. 安全与节奏 ----------
+        // ---------- 5. 官方经验与学历筛选 ----------
         SectionCard(
             number = "5",
+            title = "官方经验与学历筛选",
+            subtitle = "对接 BOSS 列表/详情页展示的经验、学历要求，未识别到标签时默认放行"
+        ) {
+            Text(
+                text = "经验要求（可多选，留空不限）",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                JobFilterEngine.EXPERIENCE_OPTIONS.forEach { option ->
+                    FilterChip(
+                        selected = selectedExperience.contains(option),
+                        onClick = {
+                            selectedExperience = if (selectedExperience.contains(option)) {
+                                selectedExperience - option
+                            } else {
+                                selectedExperience + option
+                            }
+                        },
+                        label = { Text(option) }
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = "学历要求（可多选，留空不限）",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                JobFilterEngine.EDUCATION_OPTIONS.forEach { option ->
+                    FilterChip(
+                        selected = selectedEducation.contains(option),
+                        onClick = {
+                            selectedEducation = if (selectedEducation.contains(option)) {
+                                selectedEducation - option
+                            } else {
+                                selectedEducation + option
+                            }
+                        },
+                        label = { Text(option) }
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = "说明：这些选项对应 BOSS 官方的经验/学历标签；例如选择「3-5年」+「本科」，只投递要求匹配的岗位。",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        // ---------- 6. 安全与节奏 ----------
+        SectionCard(
+            number = "6",
             title = "安全与节奏",
             subtitle = "控制操作频率与每日上限，降低账号被风控的概率"
         ) {
@@ -492,6 +609,30 @@ fun FilterConfigScreen() {
                     onCheckedChange = {
                         longPauseEnabled = it
                         prefs.edit().putBoolean(ConfigRepository.KEY_LONG_PAUSE, it).apply()
+                    }
+                )
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "同一公司只投递一次",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text(
+                        text = "本地缓存已投递公司，避免重复投递同一公司的其他岗位",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = dedupeCompany,
+                    onCheckedChange = {
+                        dedupeCompany = it
+                        prefs.edit().putBoolean(ConfigRepository.KEY_DEDUPE_COMPANY, it).apply()
                     }
                 )
             }
@@ -605,6 +746,145 @@ fun FilterConfigScreen() {
             }
         }
 
+        // ---------- 7. AI 设置 ----------
+        SectionCard(
+            number = "7",
+            title = "AI 设置",
+            subtitle = "支持硅基流动 / 讯飞星火 / 火山引擎 / 任意 OpenAI 兼容接口"
+        ) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                AiConfigStore.PRESETS.forEach { preset ->
+                    FilterChip(
+                        selected = aiProvider == preset.id,
+                        onClick = {
+                            aiProvider = preset.id
+                            if (preset.id != "custom") {
+                                aiBaseUrl = preset.baseUrl
+                                if (aiModel.isBlank() || AiConfigStore.PRESETS.any { it.defaultModel == aiModel }) {
+                                    aiModel = preset.defaultModel
+                                }
+                            }
+                        },
+                        label = { Text(preset.label) }
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = AiConfigStore.preset(aiProvider).hint,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            OutlinedTextField(
+                value = aiBaseUrl,
+                onValueChange = { aiBaseUrl = it },
+                label = { Text("API Base URL") },
+                placeholder = { Text("https://api.siliconflow.cn/v1") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                shape = RoundedCornerShape(18.dp)
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            OutlinedTextField(
+                value = aiApiKey,
+                onValueChange = { aiApiKey = it },
+                label = { Text("API Key") },
+                visualTransformation = PasswordVisualTransformation(),
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                shape = RoundedCornerShape(18.dp)
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            OutlinedTextField(
+                value = aiModel,
+                onValueChange = { aiModel = it },
+                label = { Text("模型名称") },
+                placeholder = { Text("Qwen/Qwen2.5-7B-Instruct") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                shape = RoundedCornerShape(18.dp)
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = {
+                    if (!aiTesting) {
+                        aiTesting = true
+                        aiTestMessage = "正在测试连接..."
+                        val testConfig = AiConfig(
+                            provider = aiProvider,
+                            baseUrl = aiBaseUrl.trim(),
+                            apiKey = aiApiKey.trim(),
+                            model = aiModel.trim()
+                        )
+                        scope.launch {
+                            val result = withContext(Dispatchers.IO) {
+                                runCatching { AiService.testConnection(testConfig) }
+                            }
+                            aiTestMessage = result.fold(
+                                { "连接成功：${it.take(40)}" },
+                                { "连接失败：${it.message ?: "未知错误"}" }
+                            )
+                            aiTesting = false
+                        }
+                    }
+                },
+                enabled = !aiTesting,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp)
+            ) {
+                Text(if (aiTesting) "测试中..." else "测试 AI 连接")
+            }
+            if (aiTestMessage.isNotBlank()) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = aiTestMessage,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (aiTestMessage.startsWith("连接成功")) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            ToggleRow(
+                title = "启用 AI 聊天处理",
+                subtitle = "开启后读取聊天页最近消息，按 AI 判断决定回复 / 记录拒绝 / 发简历",
+                checked = aiChatEnabled,
+                onCheckedChange = { aiChatEnabled = it }
+            )
+            ToggleRow(
+                title = "AI 自动生成回复",
+                subtitle = "结合简历、岗位和最近 20 条聊天记录生成个性化回复",
+                checked = aiAutoReply,
+                onCheckedChange = { aiAutoReply = it }
+            )
+            ToggleRow(
+                title = "HR 提到简历自动发送",
+                subtitle = "识别到“简历/附件”等关键词时自动点击发简历/同意，并选择匹配的附件简历",
+                checked = aiAutoSendResume,
+                onCheckedChange = { aiAutoSendResume = it }
+            )
+            ToggleRow(
+                title = "本地识别拒绝/婉拒话术",
+                subtitle = "命中“不合适/已招满/保持联系”等文案时只记录不回复",
+                checked = aiLocalReject,
+                onCheckedChange = { aiLocalReject = it }
+            )
+            ToggleRow(
+                title = "AI 判断拒绝只记录不回复",
+                subtitle = "AI 返回 hr_rejected / declined 时结束对话，不发送任何回复",
+                checked = aiJudgeReject,
+                onCheckedChange = { aiJudgeReject = it }
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "提示：AI 会自动从“简历”页上传的简历中选择与岗位最匹配的一份，并把最近 20 条聊天记录作为上下文。",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
         Spacer(modifier = Modifier.height(8.dp))
 
         Button(
@@ -614,8 +894,8 @@ fun FilterConfigScreen() {
             },
             modifier = Modifier
                 .fillMaxWidth()
-                .height(52.dp),
-            shape = RoundedCornerShape(16.dp)
+                .height(56.dp),
+            shape = RoundedCornerShape(24.dp)
         ) {
             Text("保存并实时生效", style = MaterialTheme.typography.titleSmall)
         }
@@ -633,9 +913,9 @@ private fun SectionCard(
 ) {
     ElevatedCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.elevatedCardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f)
         ),
         elevation = CardDefaults.elevatedCardElevation(defaultElevation = 1.dp)
     ) {
@@ -673,6 +953,31 @@ private fun SectionCard(
         }
     }
     Spacer(modifier = Modifier.height(14.dp))
+}
+
+@Composable
+private fun ToggleRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = title, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
 }
 
 @Composable

@@ -10,6 +10,16 @@ object JobFilterEngine {
         "半年前活跃", "离线"
     )
 
+    /** BOSS 官方经验要求选项 */
+    val EXPERIENCE_OPTIONS = listOf(
+        "经验不限", "应届生", "1年以内", "1-3年", "3-5年", "5-10年", "10年以上"
+    )
+
+    /** BOSS 官方学历要求选项 */
+    val EDUCATION_OPTIONS = listOf(
+        "学历不限", "中专/中技", "高中", "大专", "本科", "硕士", "博士"
+    )
+
     data class FilterConfig(
         val includeKeywords: List<String>,          // 1. 岗位名称包含词
         val excludeKeywords: List<String>,          // 2. 岗位名称排除词
@@ -28,7 +38,11 @@ object JobFilterEngine {
         val directApply: Boolean = false,           // 后端直投（调用 BOSS 内部加好友接口）
         val customGreeting: String = "",            // 自定义招呼语（留空则使用岗位卡片/BOSS 设置）
         val activeHours: String = "9-23",           // 运行时段，格式 9-23；留空不限
-        val longPauseEnabled: Boolean = true        // 每 5-8 个岗位随机长休息
+        val longPauseEnabled: Boolean = true,       // 每 5-8 个岗位随机长休息
+        val experienceFilters: List<String> = emptyList(), // 官方经验要求过滤
+        val educationFilters: List<String> = emptyList(),  // 官方学历要求过滤
+        val dedupeCompany: Boolean = true,          // 同一公司只投递一次
+        val deliveredCompanies: Set<String> = emptySet()   // 已投递公司本地缓存
     )
 
     /**
@@ -40,7 +54,9 @@ object JobFilterEngine {
         region: String,
         salaryText: String,
         config: FilterConfig,
-        recruiterStatus: String = ""
+        recruiterStatus: String = "",
+        experience: String = "",
+        education: String = ""
     ): Pair<Boolean, String> {
         return shouldApply(
             jobTitle = jobTitle,
@@ -49,6 +65,8 @@ object JobFilterEngine {
             salaryText = salaryText,
             detailText = "",
             recruiterStatus = recruiterStatus,
+            experience = experience,
+            education = education,
             config = config,
             checkDetail = false
         )
@@ -65,7 +83,9 @@ object JobFilterEngine {
         detailText: String,
         config: FilterConfig,
         checkDetail: Boolean = true,
-        recruiterStatus: String = ""
+        recruiterStatus: String = "",
+        experience: String = "",
+        education: String = ""
     ): Pair<Boolean, String> {
         val safeRegion = sanitizeRegion(region)
         // 1. 公司黑名单检查
@@ -75,6 +95,14 @@ object JobFilterEngine {
             }
             if (hitBlack != null) {
                 return false to "命中公司黑名单($hitBlack): $companyName"
+            }
+            if (config.dedupeCompany) {
+                val delivered = config.deliveredCompanies.firstOrNull {
+                    it.isNotBlank() && (companyName.contains(it, ignoreCase = true) || it.contains(companyName, ignoreCase = true))
+                }
+                if (delivered != null) {
+                    return false to "已投递过该公司($companyName)"
+                }
             }
         }
 
@@ -115,6 +143,20 @@ object JobFilterEngine {
             }
             if (!hitStatus) {
                 return false to "招聘者状态不符($recruiterStatus)"
+            }
+        }
+
+        // 4.6 BOSS 官方经验要求过滤
+        if (config.experienceFilters.isNotEmpty() && experience.isNotBlank()) {
+            if (!matchesRequirement(config.experienceFilters, experience)) {
+                return false to "经验要求不符($experience)"
+            }
+        }
+
+        // 4.7 BOSS 官方学历要求过滤
+        if (config.educationFilters.isNotEmpty() && education.isNotBlank()) {
+            if (!matchesRequirement(config.educationFilters, education)) {
+                return false to "学历要求不符($education)"
             }
         }
 
@@ -323,6 +365,29 @@ object JobFilterEngine {
         "澳门" to listOf("澳门"),
         "台湾" to listOf("台北", "新北", "桃园", "台中", "台南", "高雄", "新竹", "基隆", "嘉义")
     )
+
+    /**
+     * 匹配 BOSS 官方经验/学历要求文本。
+     * 例：选择「3-5年」可匹配「3-5年」；选择「经验不限」仅匹配含「不限」的文本。
+     * 未识别到要求文本时由调用方跳过校验。
+     */
+    fun matchesRequirement(filters: List<String>, value: String): Boolean {
+        if (filters.isEmpty() || value.isBlank()) return true
+        val v = value.replace(" ", "").replace("·", "")
+        return filters.any { raw ->
+            val f = raw.trim().replace(" ", "")
+            if (f.isEmpty()) return@any false
+            if (f.contains("不限")) {
+                v.contains("不限") || v.contains("经验不限") || v.contains("学历不限")
+            } else if (f == "应届生") {
+                v.contains("应届") || v.contains("在校") || v.contains("实习")
+            } else if (f == "1年以内") {
+                v.contains("1年以内") || v.contains("一年以内") || v.contains("无经验")
+            } else {
+                v.contains(f) || f.contains(v)
+            }
+        }
+    }
 
     /**
      * 解析 BOSS 直聘薪资文本，统一折算为月薪 K (千元/月) 的 [下限, 上限]

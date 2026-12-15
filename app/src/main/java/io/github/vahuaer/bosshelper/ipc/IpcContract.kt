@@ -17,4 +17,8 @@ object IpcContract {
     const val METHOD_MARK_DELIVERED = "mark_delivered"
     const val METHOD_CHECK_DELIVERED = "check_delivered"
     const val METHOD_RESET_STATS = "reset_stats"
+    const val METHOD_RECORD_CHAT = "record_chat"
+    const val METHOD_AI_CHAT_JUDGE = "ai_chat_judge"
+    const val METHOD_UPDATE_DELIVERY_STATUS = "update_delivery_status"
+    const val METHOD_GET_RESUMES = "get_resumes"
 }

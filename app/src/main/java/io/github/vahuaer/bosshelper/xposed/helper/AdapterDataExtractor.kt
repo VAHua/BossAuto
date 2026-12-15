@@ -32,6 +32,8 @@ object AdapterDataExtractor {
         val bossName: String,
         val detailText: String,
         val greetingText: String,
+        val experience: String = "",
+        val education: String = "",
         val itemView: View?
     )
 
@@ -60,6 +62,12 @@ object AdapterDataExtractor {
     )
     private val JOB_ID_KEYS = listOf(
         "jobId", "encryptJobId", "securityId", "jobEncryptId", "encryptId", "jobSource"
+    )
+    private val EXPERIENCE_KEYS = listOf(
+        "jobExperience", "workYears", "experience", "exp", "workExp", "jobExp", "experienceDesc", "workYear"
+    )
+    private val EDUCATION_KEYS = listOf(
+        "jobDegree", "degree", "education", "eduLevel", "jobEducation", "edu", "educationDesc"
     )
 
     private val ITEM_METHODS = listOf(
@@ -116,6 +124,8 @@ object AdapterDataExtractor {
                 )
                 // ServerJobCardBean.greeting 是 ServerGreeBean，content 为招呼语内容
                 val greetingText = objectStringField(fields["greeting"], "content")
+                val experience = pickString(fields, EXPERIENCE_KEYS, allowNumber = false)
+                val education = pickString(fields, EDUCATION_KEYS, allowNumber = false)
 
                 result.add(
                     RawJob(
@@ -137,6 +147,8 @@ object AdapterDataExtractor {
                         bossName = bossName,
                         detailText = detailText,
                         greetingText = greetingText,
+                        experience = experience,
+                        education = education,
                         itemView = findViewByPosition(recyclerView, layoutManager, index)
                     )
                 )

@@ -29,6 +29,9 @@ object ConfigRepository {
     const val KEY_CUSTOM_GREETING = "custom_greeting"
     const val KEY_ACTIVE_HOURS = "active_hours"
     const val KEY_LONG_PAUSE = "long_pause_enabled"
+    const val KEY_EXPERIENCE_FILTERS = "experience_filters"
+    const val KEY_EDUCATION_FILTERS = "education_filters"
+    const val KEY_DEDUPE_COMPANY = "dedupe_company"
 
     /** 多条招呼语分隔符：单独一行 --- */
     private val GREETING_SEPARATOR = Regex("(?m)^\\s*---\\s*$")
@@ -85,7 +88,10 @@ object ConfigRepository {
             directApply = prefs.getBoolean(KEY_DIRECT_APPLY, false),
             customGreeting = prefs.getString(KEY_CUSTOM_GREETING, "") ?: "",
             activeHours = prefs.getString(KEY_ACTIVE_HOURS, "9-23") ?: "9-23",
-            longPauseEnabled = prefs.getBoolean(KEY_LONG_PAUSE, true)
+            longPauseEnabled = prefs.getBoolean(KEY_LONG_PAUSE, true),
+            experienceFilters = splitKeywords(prefs.getString(KEY_EXPERIENCE_FILTERS, "") ?: ""),
+            educationFilters = splitKeywords(prefs.getString(KEY_EDUCATION_FILTERS, "") ?: ""),
+            dedupeCompany = prefs.getBoolean(KEY_DEDUPE_COMPANY, true)
         )
     }
 

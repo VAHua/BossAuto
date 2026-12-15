@@ -4,6 +4,7 @@ import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -64,7 +65,8 @@ fun BlacklistScreen() {
                     onValueChange = { newCompany = it },
                     label = { Text("输入要拉黑的公司名称关键词") },
                     modifier = Modifier.weight(1f),
-                    singleLine = true
+                    singleLine = true,
+                    shape = RoundedCornerShape(18.dp)
                 )
                 Button(
                     onClick = {
@@ -110,7 +112,7 @@ fun BlacklistScreen() {
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(blackCompanies) { company ->
-                    OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+                    OutlinedCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()

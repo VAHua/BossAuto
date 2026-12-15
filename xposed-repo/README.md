@@ -1,24 +1,32 @@
 # BOSS Auto
 
-BOSS 直聘全自动投递简历的 LSPosed / Xposed 模块，控制端采用 Material 3 设计。
+BOSS 直聘全自动投递与 AI 求职助手，支持 LSPosed / Zygisk 双模式，控制端采用 Material 3 Expressive 设计。
 
 - 作者：**by.酷安：苏格拉没有底寻雾启示**
 - 源码：https://github.com/VAHua/BossAuto
 - 作用域：`com.hpbr.bosszhipin`
-- 环境：Android 8.0+ / LSPosed（或 Xposed）/ BOSS 直聘
+- 环境：Android 8.0+ / LSPosed（或 Xposed）或 Magisk + Zygisk / BOSS 直聘
 
 ## 功能
 
 - 岗位名称包含词、排除词，岗位详情包含/排除关键词
 - 地区模糊匹配（输入省份自动匹配下辖城市）、薪酬区间（上下限，支持单边留空）
 - 招聘者活跃状态多选过滤：在线 / 今日活跃 / 3日内活跃 / 本周活跃等
-- 公司黑名单、历史投递去重、多套求职方案
+- BOSS 官方经验要求、学历要求过滤
+- 公司黑名单、历史投递去重、同公司本地缓存去重、多套求职方案
 - L2 后端直投：直接调用 BOSS 内部加好友链路，无需进入聊天页
-- 自定义招呼语：随直投请求发送，作为聊天首条消息
+- 自定义招呼语：随直投请求发送，多条可用单独一行 `---` 分隔随机轮换
 - 先预加载列表到底部再回到顶部，自动下滑加载更多
 - BOSS 内可拖拽、可最小化的 Material 3 悬浮控制窗，一键启停
 - 实时日志、扫描/匹配/成功/跳过/失败仪表盘
-- 后台/锁屏持续运行；随机延迟防风控；每日 150 次上限 + 官方上限提示自动停机
+- 后台/锁屏持续运行；随机延迟、运行时段、随机长休息与每日上限自动停机
+- **简历中心**：支持 PDF / DOCX / TXT 上传，AI 分析核心技能、工作经验、教育背景，生成个性化自我介绍
+- **AI 设置**：支持硅基流动 / 讯飞星火 / 火山引擎 / 任意 OpenAI 兼容接口
+- **AI 聊天处理**：结合简历、岗位名与最近 20 条聊天记录生成回复，并结构化判断继续沟通 / 拒绝 / 婉拒 / 约面试 / 发简历
+- **拒绝识别**：本地规则 + AI 双重识别，拒绝/婉拒只记录不回复
+- **自动发简历**：HR 提到“简历/附件”时自动同意请求或发送附件简历，并按岗位匹配多份简历
+- **投递数据分析**：近 7/14 天趋势、岗位分布 TOP5/TOP10、地区分布 TOP5/TOP10、状态统计
+- **Material 3 Expressive UI**：大圆角卡片、Expressive 字体层级、青绿与暖橙配色、五页底部导航
 
 ## 安装
 
@@ -26,11 +34,10 @@ BOSS 直聘全自动投递简历的 LSPosed / Xposed 模块，控制端采用 Ma
 2. LSPosed 中启用模块并勾选作用域 **BOSS 直聘**
 3. 强制停止 BOSS 直聘
 4. 打开 BOSS Auto 配置规则并保存
-5. 打开 BOSS 直聘职位列表页，悬浮窗点「开始自动投递」
+5. 按需在「简历」页上传简历并 AI 分析；在「配置 → AI 设置」填写 API Key
+6. 打开 BOSS 直聘职位列表页，悬浮窗点「开始自动投递」
 
-## 温馨提示
-
-本模块仅用于提升个人求职投递效率，请遵守 BOSS 直聘用户协议，自动化操作存在账号风控风险，请合理设置延迟与每日上限，使用风险自负。本项目与 BOSS 直聘官方无任何关联。
+> 也提供 Zygisk 独立版 `BOSS_Auto_Zygisk_*.zip`，刷入 Magisk/KernelSU 后重启即可，不需要 LSPosed。不要同时启用 LSPosed 版和 Zygisk 版。
 
 ## 安全建议
 
@@ -46,8 +53,10 @@ BOSS 直聘全自动投递简历的 LSPosed / Xposed 模块，控制端采用 Ma
 ## 开源致谢
 
 - Xposed Framework / XposedBridge API（rovo89 及社区，Apache-2.0）
-- LSPosed（LSPosed Developers，GPL-3.0）
+- LSPosed / LSPlant（LSPosed Developers，GPL-3.0 / LGPL-3.0）
+- Dobby（LSPosed / jmpews，Apache-2.0）
 - AndroidX / Jetpack Compose / Material Components（Google，Apache-2.0）
+- Apache PDFBox Android（Tom Roush，Apache-2.0）
 - Room、Kotlin、Kotlin Coroutines（Google / JetBrains，Apache-2.0）
 
 本项目以 GPL-3.0 开源。

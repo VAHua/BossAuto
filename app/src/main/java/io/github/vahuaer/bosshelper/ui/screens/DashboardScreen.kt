@@ -8,25 +8,33 @@ import android.net.Uri
 import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import io.github.vahuaer.bosshelper.BossApplication
 import io.github.vahuaer.bosshelper.data.ConfigRepository
 import io.github.vahuaer.bosshelper.data.entity.DeliveryLogEntity
+import io.github.vahuaer.bosshelper.data.entity.DeliveryRecordEntity
 import io.github.vahuaer.bosshelper.data.entity.StatsEntity
 import io.github.vahuaer.bosshelper.service.KeepAliveService
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -34,7 +42,8 @@ import java.util.Locale
 @Composable
 fun DashboardScreen(
     stats: StatsEntity?,
-    logs: List<DeliveryLogEntity>
+    logs: List<DeliveryLogEntity>,
+    deliveryRecords: List<DeliveryRecordEntity> = emptyList()
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -48,6 +57,7 @@ fun DashboardScreen(
         mutableStateOf(ConfigRepository.isFloatWindowEnabled(context))
     }
     var selectedLogFilter by remember { mutableStateOf("ALL") }
+    var showAnalytics by remember { mutableStateOf(false) }
 
     // 模块心跳：每 2 秒刷新一次状态
     var nowTick by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -64,7 +74,7 @@ fun DashboardScreen(
     val hookStatusText = when {
         hookRunning -> "模块运行中 · 心跳 ${(heartbeatAge / 1000).coerceAtLeast(0)}s 前"
         hookLoaded -> "模块已加载 · 打开 BOSS 直聘后开始工作"
-        else -> "未检测到模块，请确认 LSPosed 已启用并勾选 BOSS 直聘"
+        else -> "未检测到模块，请确认 LSPosed / Zygisk 已启用并勾选 BOSS 直聘"
     }
     val hookStatusColor = when {
         hookRunning -> MaterialTheme.colorScheme.primary
@@ -102,6 +112,7 @@ fun DashboardScreen(
         // 顶部标题与主控卡片
         ElevatedCard(
             modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(28.dp),
             colors = CardDefaults.elevatedCardColors(
                 containerColor = if (isAutoEnabled) {
                     MaterialTheme.colorScheme.primaryContainer
@@ -266,6 +277,12 @@ fun DashboardScreen(
             }
         }
 
+        Spacer(modifier = Modifier.height(12.dp))
+        DeliveryAnalyticsCard(deliveryRecords) { showAnalytics = true }
+        if (showAnalytics) {
+            AnalyticsDialog(deliveryRecords) { showAnalytics = false }
+        }
+
         Spacer(modifier = Modifier.height(16.dp))
 
         // 日志标题与操作栏
@@ -370,6 +387,7 @@ private fun formatTime(ts: Long): String {
 fun StatCard(title: String, value: Int, modifier: Modifier = Modifier) {
     Card(
         modifier = modifier,
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
     ) {
         Column(
@@ -387,4 +405,259 @@ fun StatCard(title: String, value: Int, modifier: Modifier = Modifier) {
             )
         }
     }
+}
+
+@Composable
+private fun DeliveryAnalyticsCard(
+    records: List<DeliveryRecordEntity>,
+    onClick: () -> Unit
+) {
+    val trend = remember(records) { trendData(records, 7) }
+    val topJobs = remember(records) { topGroups(records, 5) { it.jobTitle } }
+    val topRegions = remember(records) { topGroups(records, 5) { it.region } }
+    val statusLine = remember(records) {
+        val counts = records.groupingBy { it.status }.eachCount()
+        "已投递 ${counts["delivered"] ?: 0} · 已回复 ${counts["replied"] ?: 0} · 已发简历 ${counts["send_resume"] ?: 0} · " +
+            "约面 ${counts["interview"] ?: 0} · 拒绝 ${counts["rejected"] ?: 0} · 婉拒 ${counts["declined"] ?: 0}"
+    }
+
+    ElevatedCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(28.dp),
+        colors = CardDefaults.elevatedCardColors(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.75f)
+        )
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "投递分析",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+                Text(
+                    text = "点击查看详情",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = statusLine,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSecondaryContainer
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                MiniChartCard("近 7 天趋势", Modifier.weight(1f)) {
+                    MiniTrendChart(trend)
+                }
+                MiniChartCard("热门岗位 TOP5", Modifier.weight(1f)) {
+                    MiniTopList(topJobs, 5)
+                }
+                MiniChartCard("地区分布 TOP5", Modifier.weight(1f)) {
+                    MiniTopList(topRegions, 5)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiniChartCard(
+    title: String,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.82f)
+    ) {
+        Column(modifier = Modifier.padding(8.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            content()
+        }
+    }
+}
+
+@Composable
+private fun MiniTrendChart(days: List<Pair<String, Int>>) {
+    val max = (days.maxOfOrNull { it.second } ?: 0).coerceAtLeast(1)
+    val showDate = days.size <= 7
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(76.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.Bottom
+    ) {
+        days.forEach { (label, count) ->
+            Column(
+                modifier = Modifier.weight(1f),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Bottom
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(if (showDate) 6.dp else 3.dp)
+                        .height((count.toFloat() / max * 40f).dp)
+                        .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(3.dp))
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = if (showDate) label else count.toString(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (showDate) {
+                    Text(
+                        text = count.toString(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiniTopList(items: List<Pair<String, Int>>, maxItems: Int) {
+    val max = (items.maxOfOrNull { it.second } ?: 0).coerceAtLeast(1)
+    Column(modifier = Modifier.fillMaxWidth()) {
+        val show = items.take(maxItems)
+        if (show.isEmpty()) {
+            Text(
+                text = "暂无数据",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        } else {
+            show.forEach { (label, count) ->
+                Text(
+                    text = "${label.take(8)} · $count",
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(4.dp)
+                        .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(2.dp))
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(count.toFloat() / max)
+                            .height(4.dp)
+                            .background(MaterialTheme.colorScheme.tertiary, RoundedCornerShape(2.dp))
+                    )
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun AnalyticsDialog(
+    records: List<DeliveryRecordEntity>,
+    onDismiss: () -> Unit
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier
+                    .padding(18.dp)
+                    .heightIn(max = 520.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                Text(
+                    text = "投递数据分析",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "共 ${records.size} 条投递记录",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Text("近 14 天投递趋势", style = MaterialTheme.typography.titleSmall)
+                Spacer(modifier = Modifier.height(8.dp))
+                MiniTrendChart(remember(records) { trendData(records, 14) })
+                Spacer(modifier = Modifier.height(14.dp))
+                Text("岗位分布 TOP10", style = MaterialTheme.typography.titleSmall)
+                Spacer(modifier = Modifier.height(8.dp))
+                MiniTopList(remember(records) { topGroups(records, 10) { it.jobTitle } }, 10)
+                Spacer(modifier = Modifier.height(14.dp))
+                Text("地区分布 TOP10", style = MaterialTheme.typography.titleSmall)
+                Spacer(modifier = Modifier.height(8.dp))
+                MiniTopList(remember(records) { topGroups(records, 10) { it.region } }, 10)
+                Spacer(modifier = Modifier.height(12.dp))
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.align(Alignment.End)
+                ) {
+                    Text("关闭")
+                }
+            }
+        }
+    }
+}
+
+private fun trendData(records: List<DeliveryRecordEntity>, days: Int): List<Pair<String, Int>> {
+    val fmt = SimpleDateFormat("M/d", Locale.getDefault())
+    val result = ArrayList<Pair<String, Int>>()
+    for (offset in days - 1 downTo 0) {
+        val day = Calendar.getInstance()
+        day.add(Calendar.DAY_OF_YEAR, -offset)
+        day.set(Calendar.HOUR_OF_DAY, 0)
+        day.set(Calendar.MINUTE, 0)
+        day.set(Calendar.SECOND, 0)
+        day.set(Calendar.MILLISECOND, 0)
+        val start = day.timeInMillis
+        val next = day.clone() as Calendar
+        next.add(Calendar.DAY_OF_YEAR, 1)
+        val end = next.timeInMillis
+        val count = records.count { it.timestamp in start until end }
+        result.add(fmt.format(Date(start)) to count)
+    }
+    return result
+}
+
+private fun topGroups(
+    records: List<DeliveryRecordEntity>,
+    limit: Int,
+    keySelector: (DeliveryRecordEntity) -> String
+): List<Pair<String, Int>> {
+    return records
+        .groupingBy { keySelector(it).ifBlank { "未知" } }
+        .eachCount()
+        .entries
+        .sortedByDescending { it.value }
+        .take(limit)
+        .map { it.key to it.value }
 }

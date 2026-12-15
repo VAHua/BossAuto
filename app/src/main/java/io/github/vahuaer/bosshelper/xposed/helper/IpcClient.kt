@@ -3,13 +3,17 @@ package io.github.vahuaer.bosshelper.xposed.helper
 import android.content.Context
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import de.robv.android.xposed.XposedBridge
 import io.github.vahuaer.bosshelper.data.ConfigRepository
 import io.github.vahuaer.bosshelper.ipc.IpcContract
+import org.json.JSONArray
 import java.util.concurrent.Executors
 
 object IpcClient {
     private val PROVIDER_URI: Uri = Uri.parse("content://${IpcContract.AUTHORITY}")
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     /**
      * 所有 IPC 都在后台线程执行，避免控制端 App 被系统冻结时阻塞 BOSS 主线程。
@@ -25,6 +29,14 @@ object IpcClient {
     private var refreshing = false
     private var lastRefreshAt = 0L
 
+    data class ResumeInfo(
+        val id: Long,
+        val name: String,
+        val targetJobKeywords: String = "",
+        val coreSkills: String = "",
+        val isDefault: Boolean = false
+    )
+
     data class RemoteSnapshot(
         val autoEnabled: Boolean,
         val floatWindowEnabled: Boolean,
@@ -36,7 +48,13 @@ object IpcClient {
         val successCount: Int,
         val skipCount: Int,
         val failCount: Int,
-        val todaySuccessCount: Int
+        val todaySuccessCount: Int,
+        val resumes: List<ResumeInfo> = emptyList(),
+        val aiChatEnabled: Boolean = false,
+        val aiAutoReply: Boolean = false,
+        val aiAutoSendResume: Boolean = false,
+        val aiLocalReject: Boolean = true,
+        val aiJudgeReject: Boolean = true
     )
 
     fun cachedSnapshot(): RemoteSnapshot? = cached
@@ -84,6 +102,8 @@ object IpcClient {
 
             val blackCompanies = bundle.getStringArrayList("black_companies") ?: arrayListOf()
             val deliveredKeys = (bundle.getStringArrayList("delivered_keys") ?: arrayListOf()).toSet()
+            val deliveredCompanies = (bundle.getStringArrayList("delivered_companies") ?: arrayListOf()).toSet()
+            val resumes = parseResumes(bundle.getString("resumes_json", "[]") ?: "[]")
 
             val config = JobFilterEngine.FilterConfig(
                 includeKeywords = ConfigRepository.splitKeywords(bundle.getString("include_keywords", "")),
@@ -103,7 +123,11 @@ object IpcClient {
                 directApply = bundle.getBoolean("direct_apply", false),
                 customGreeting = bundle.getString("custom_greeting", "") ?: "",
                 activeHours = bundle.getString("active_hours", "9-23") ?: "9-23",
-                longPauseEnabled = bundle.getBoolean("long_pause_enabled", true)
+                longPauseEnabled = bundle.getBoolean("long_pause_enabled", true),
+                experienceFilters = ConfigRepository.splitKeywords(bundle.getString("experience_filters", "")),
+                educationFilters = ConfigRepository.splitKeywords(bundle.getString("education_filters", "")),
+                dedupeCompany = bundle.getBoolean("dedupe_company", true),
+                deliveredCompanies = deliveredCompanies
             )
 
             RemoteSnapshot(
@@ -117,11 +141,39 @@ object IpcClient {
                 successCount = bundle.getInt("success_count", 0),
                 skipCount = bundle.getInt("skip_count", 0),
                 failCount = bundle.getInt("fail_count", 0),
-                todaySuccessCount = bundle.getInt("today_success_count", 0)
+                todaySuccessCount = bundle.getInt("today_success_count", 0),
+                resumes = resumes,
+                aiChatEnabled = bundle.getBoolean("ai_chat_enabled", false),
+                aiAutoReply = bundle.getBoolean("ai_auto_reply", false),
+                aiAutoSendResume = bundle.getBoolean("ai_auto_send_resume", false),
+                aiLocalReject = bundle.getBoolean("ai_local_reject", true),
+                aiJudgeReject = bundle.getBoolean("ai_judge_reject", true)
             )
         } catch (e: Throwable) {
             XposedBridge.log("BOSS Auto IPC fetchSnapshot error: ${e.message}")
             null
+        }
+    }
+
+    private fun parseResumes(json: String): List<ResumeInfo> {
+        return try {
+            val arr = JSONArray(json)
+            val list = ArrayList<ResumeInfo>()
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                list.add(
+                    ResumeInfo(
+                        id = obj.optLong("id", 0L),
+                        name = obj.optString("name", ""),
+                        targetJobKeywords = obj.optString("targetJobKeywords", ""),
+                        coreSkills = obj.optString("coreSkills", ""),
+                        isDefault = obj.optBoolean("isDefault", false)
+                    )
+                )
+            }
+            list
+        } catch (t: Throwable) {
+            emptyList()
         }
     }
 
@@ -200,7 +252,10 @@ object IpcClient {
         jobTitle: String,
         companyName: String,
         salary: String,
-        region: String
+        region: String,
+        friendId: String = "",
+        jobId: String = "",
+        resumeName: String = ""
     ) {
         ioExecutor.execute {
             try {
@@ -210,6 +265,9 @@ object IpcClient {
                     putString("company_name", companyName)
                     putString("salary", salary)
                     putString("region", region)
+                    putString("friend_id", friendId)
+                    putString("job_id", jobId)
+                    putString("resume_name", resumeName)
                 }
                 context.contentResolver.call(
                     PROVIDER_URI,
@@ -219,6 +277,102 @@ object IpcClient {
                 )
             } catch (e: Throwable) {
                 XposedBridge.log("BOSS Auto IPC markDelivered error: ${e.message}")
+            }
+        }
+    }
+
+    fun recordChatAsync(
+        context: Context,
+        friendId: String,
+        companyName: String,
+        jobTitle: String,
+        role: String,
+        content: String
+    ) {
+        if (content.isBlank()) return
+        ioExecutor.execute {
+            try {
+                val extras = Bundle().apply {
+                    putString("friend_id", friendId)
+                    putString("company_name", companyName)
+                    putString("job_title", jobTitle)
+                    putString("role", role)
+                    putString("content", content.take(1000))
+                }
+                context.contentResolver.call(
+                    PROVIDER_URI,
+                    IpcContract.METHOD_RECORD_CHAT,
+                    null,
+                    extras
+                )
+            } catch (e: Throwable) {
+                XposedBridge.log("BOSS Auto IPC recordChat error: ${e.message}")
+            }
+        }
+    }
+
+    fun aiChatJudgeAsync(
+        context: Context,
+        friendId: String,
+        companyName: String,
+        jobTitle: String,
+        messagesJson: String,
+        onResult: (judgmentJson: String, resumeName: String) -> Unit
+    ) {
+        ioExecutor.execute {
+            var resultJson = ""
+            var resumeName = ""
+            try {
+                val extras = Bundle().apply {
+                    putString("friend_id", friendId)
+                    putString("company_name", companyName)
+                    putString("job_title", jobTitle)
+                    putString("messages_json", messagesJson)
+                }
+                val bundle = context.contentResolver.call(
+                    PROVIDER_URI,
+                    IpcContract.METHOD_AI_CHAT_JUDGE,
+                    null,
+                    extras
+                )
+                resultJson = bundle?.getString("judgment_json") ?: ""
+                resumeName = bundle?.getString("resume_name") ?: ""
+            } catch (e: Throwable) {
+                XposedBridge.log("BOSS Auto IPC aiChatJudge error: ${e.message}")
+            }
+            val finalJson = resultJson
+            val finalResume = resumeName
+            mainHandler.post { onResult(finalJson, finalResume) }
+        }
+    }
+
+    fun updateDeliveryStatus(
+        context: Context,
+        friendId: String,
+        companyName: String,
+        jobTitle: String,
+        status: String,
+        note: String = "",
+        resumeName: String = ""
+    ) {
+        ioExecutor.execute {
+            try {
+                val extras = Bundle().apply {
+                    putString("friend_id", friendId)
+                    putString("company_name", companyName)
+                    putString("job_title", jobTitle)
+                    putString("status", status)
+                    putString("note", note)
+                    putString("resume_name", resumeName)
+                }
+                context.contentResolver.call(
+                    PROVIDER_URI,
+                    IpcContract.METHOD_UPDATE_DELIVERY_STATUS,
+                    null,
+                    extras
+                )
+            } catch (e: Throwable) {
+                XposedBridge.log("BOSS Auto IPC updateDeliveryStatus error: ${e.message}")
             }
         }
     }

@@ -22,8 +22,8 @@ android {
         applicationId = "io.github.vahuaer.bosshelper"
         minSdk = 24
         targetSdk = 34
-        versionCode = 27
-        versionName = "1.3.14"
+        versionCode = 28
+        versionName = "1.3.15"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -87,6 +87,9 @@ dependencies {
     implementation("androidx.compose.material3:material3:1.2.0")
     implementation("androidx.navigation:navigation-compose:2.7.7")
     implementation("com.google.android.material:material:1.11.0")
+
+    // PDF 简历解析
+    implementation("com.tom-roush:pdfbox-android:2.0.27.0")
 
     // Room DB
     val roomVersion = "2.6.1"
