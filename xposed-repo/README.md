@@ -46,6 +46,13 @@ BOSS 直聘全自动投递与 AI 求职助手，支持 LSPosed / Zygisk 双模�
 - 多条招呼语可用单独一行 `---` 分隔，随机轮换。
 - 不需要时关闭悬浮窗；LSPosed 中配合隐藏 / DenyList / Shamiko 使用。
 
+## 作者其他作品
+
+作者还维护了浏览器脚本版本 **BOSS海投助手**，欢迎按需使用：
+
+- **Greasy Fork**：[BOSS海投助手](https://greasyfork.org/zh-CN/scripts/611004-boss%E6%B5%B7%E6%8A%95%E5%8A%A9%E6%89%8B)
+- **ScriptCat**：[BOSS海投助手](https://scriptcat.org/zh-CN/script-show-page/9655)
+
 ## 支持作者
 
 如果这个项目对你有帮助，欢迎请作者喝杯咖啡。应用内「关于」页已内置微信与支付宝赞赏码。

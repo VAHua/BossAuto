@@ -234,6 +234,17 @@ tools/                    # 发布、Zygisk 构建脚本
 xposed-repo/              # Xposed Modules Repo 元数据
 ```
 
+## 🔗 作者其他作品
+
+作者还维护了浏览器脚本版本 **BOSS海投助手**，欢迎按需使用：
+
+- **Greasy Fork**：[BOSS海投助手](https://greasyfork.org/zh-CN/scripts/611004-boss%E6%B5%B7%E6%8A%95%E5%8A%A9%E6%89%8B)
+- **ScriptCat**：[BOSS海投助手](https://scriptcat.org/zh-CN/script-show-page/9655)
+
+## ❤️ 支持作者
+
+如果这个项目对你有帮助，欢迎请作者喝杯咖啡。应用内「关于」页已内置微信与支付宝赞赏码，点击即可放大扫码。
+
 ## 🛡️ 安全使用建议
 
 - **设备或账号已被平台限制时，本模块无法解除限制**，请通过 BOSS 官方渠道申诉，不要在同一设备上反复尝试。
