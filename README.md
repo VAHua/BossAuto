@@ -134,6 +134,17 @@ AI 聊天功能（在聊天页打开时生效）：
   - 底部导航：仪表盘 / 配置 / 简历 / 黑名单 / 关于
 - 深色模式与 Material You 动态取色继续保留。
 
+### 7. 自动检测更新
+
+- 每次打开控制端自动请求 GitHub Release 最新版本：`repos/VAHua/BossAuto/releases/latest`。
+- 解析 Release Tag（格式 `versionCode-versionName`）并与当前应用版本比较。
+- 结果本地缓存，6 小时内不重复自动请求。
+- 发现新版本时：
+  - 仪表盘顶部显示 **发现新版本** 横幅，可直接点击「立即更新」
+  - 关于页「版本更新」卡片显示当前版本、最新版本、更新说明
+- 「立即更新」会优先打开 Release 中的 APK 下载链接，否则打开 Release 页面；安装仍需手动确认。
+- 支持在关于页手动「检查更新」，失败时保留上次缓存并显示错误提示。
+
 ## 📱 环境要求
 
 - Android 8.0（API 26）及以上（控制端最低 API 24）
@@ -146,7 +157,7 @@ AI 聊天功能（在聊天页打开时生效）：
 
 ### LSPosed 模式
 
-1. 下载并安装 `BOSS_Auto_v1.3.15.apk`。
+1. 下载并安装 `BOSS_Auto_v1.3.16.apk`。
 2. 打开 LSPosed → 模块 → 启用 **BOSS Auto**。
 3. 作用域勾选 **BOSS 直聘（com.hpbr.bosszhipin）**。
 4. 强制停止 BOSS 直聘。
@@ -157,8 +168,8 @@ AI 聊天功能（在聊天页打开时生效）：
 ### Zygisk 独立模式
 
 1. 确保 Magisk / KernelSU 已启用 Zygisk。
-2. 刷入 `BOSS_Auto_Zygisk_v1.3.15.zip`，重启手机。
-3. 安装控制端 APK `BOSS_Auto_v1.3.15.apk`。
+2. 刷入 `BOSS_Auto_Zygisk_v1.3.16.zip`，重启手机。
+3. 安装控制端 APK `BOSS_Auto_v1.3.16.apk`。
 4. **在 LSPosed 中停用 BOSS Auto 对 BOSS 直聘的作用域**，避免重复 Hook。
 5. 强制停止 BOSS 直聘，再打开。
 

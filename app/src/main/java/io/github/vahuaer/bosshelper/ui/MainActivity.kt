@@ -1,9 +1,12 @@
 package io.github.vahuaer.bosshelper.ui
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.padding
@@ -16,6 +19,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -31,6 +35,10 @@ import io.github.vahuaer.bosshelper.ui.screens.DashboardScreen
 import io.github.vahuaer.bosshelper.ui.screens.FilterConfigScreen
 import io.github.vahuaer.bosshelper.ui.screens.ResumeScreen
 import io.github.vahuaer.bosshelper.ui.theme.BossAutoTheme
+import io.github.vahuaer.bosshelper.update.UpdateChecker
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -63,6 +71,39 @@ class MainActivity : ComponentActivity() {
                 val stats by dao.getStats().collectAsState(initial = null)
                 val logs by dao.getLogs().collectAsState(initial = emptyList())
                 val deliveryRecords by dao.getDeliveryRecords().collectAsState(initial = emptyList())
+
+                val context = LocalContext.current
+                val scope = rememberCoroutineScope()
+                var updateInfo by remember { mutableStateOf(UpdateChecker.cached(context)) }
+                var checkingUpdate by remember { mutableStateOf(false) }
+                var updateError by remember { mutableStateOf<String?>(null) }
+
+                fun runUpdateCheck(force: Boolean) {
+                    if (checkingUpdate) return
+                    if (!force && !UpdateChecker.shouldAutoCheck(context)) return
+                    checkingUpdate = true
+                    updateError = null
+                    scope.launch {
+                        val result = withContext(Dispatchers.IO) { UpdateChecker.checkNow(context) }
+                        result.onSuccess { updateInfo = it }
+                            .onFailure { updateError = it.message ?: "检查更新失败" }
+                        checkingUpdate = false
+                    }
+                }
+
+                fun openUpdateUrl(url: String) {
+                    try {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                    } catch (t: Throwable) {
+                        Toast.makeText(context, "无法打开链接：${url.take(60)}", Toast.LENGTH_SHORT).show()
+                    }
+                }
+
+                LaunchedEffect(Unit) {
+                    val cached = UpdateChecker.cached(context)
+                    if (cached != null) updateInfo = cached
+                    runUpdateCheck(force = false)
+                }
 
                 Scaffold(
                     bottomBar = {
@@ -127,11 +168,28 @@ class MainActivity : ComponentActivity() {
                         startDestination = "dashboard",
                         modifier = Modifier.padding(innerPadding)
                     ) {
-                        composable("dashboard") { DashboardScreen(stats, logs, deliveryRecords) }
+                        composable("dashboard") {
+                            DashboardScreen(
+                                stats, logs, deliveryRecords,
+                                updateInfo = updateInfo,
+                                checkingUpdate = checkingUpdate,
+                                updateError = updateError,
+                                onCheckUpdate = { runUpdateCheck(true) },
+                                onOpenUpdate = { openUpdateUrl(it) }
+                            )
+                        }
                         composable("config") { FilterConfigScreen() }
                         composable("resume") { ResumeScreen() }
                         composable("blacklist") { BlacklistScreen() }
-                        composable("about") { AboutScreen() }
+                        composable("about") {
+                            AboutScreen(
+                                updateInfo = updateInfo,
+                                checkingUpdate = checkingUpdate,
+                                updateError = updateError,
+                                onCheckUpdate = { runUpdateCheck(true) },
+                                onOpenUpdate = { openUpdateUrl(it) }
+                            )
+                        }
                     }
                 }
             }

@@ -31,6 +31,8 @@ import io.github.vahuaer.bosshelper.data.entity.DeliveryLogEntity
 import io.github.vahuaer.bosshelper.data.entity.DeliveryRecordEntity
 import io.github.vahuaer.bosshelper.data.entity.StatsEntity
 import io.github.vahuaer.bosshelper.service.KeepAliveService
+import io.github.vahuaer.bosshelper.ui.components.UpdateAvailableBanner
+import io.github.vahuaer.bosshelper.update.UpdateInfo
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -43,7 +45,12 @@ import java.util.Locale
 fun DashboardScreen(
     stats: StatsEntity?,
     logs: List<DeliveryLogEntity>,
-    deliveryRecords: List<DeliveryRecordEntity> = emptyList()
+    deliveryRecords: List<DeliveryRecordEntity> = emptyList(),
+    updateInfo: UpdateInfo? = null,
+    checkingUpdate: Boolean = false,
+    updateError: String? = null,
+    onCheckUpdate: () -> Unit = {},
+    onOpenUpdate: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -244,6 +251,16 @@ fun DashboardScreen(
         }
 
         Spacer(modifier = Modifier.height(14.dp))
+
+        if (updateInfo?.hasUpdate == true) {
+            UpdateAvailableBanner(
+                info = updateInfo,
+                checking = checkingUpdate,
+                onRecheck = onCheckUpdate,
+                onUpdate = { onOpenUpdate(updateInfo.apkUrl ?: updateInfo.releaseUrl) }
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+        }
 
         // 仪表盘统计矩阵 (扫描、匹配、成功、跳过、失败)
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

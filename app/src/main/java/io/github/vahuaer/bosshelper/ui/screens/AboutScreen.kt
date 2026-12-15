@@ -24,9 +24,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import io.github.vahuaer.bosshelper.R
+import io.github.vahuaer.bosshelper.ui.components.UpdateStatusCard
+import io.github.vahuaer.bosshelper.update.UpdateInfo
 
 @Composable
-fun AboutScreen() {
+fun AboutScreen(
+    updateInfo: UpdateInfo? = null,
+    checkingUpdate: Boolean = false,
+    updateError: String? = null,
+    onCheckUpdate: () -> Unit = {},
+    onOpenUpdate: (String) -> Unit = {}
+) {
     val context = LocalContext.current
     val versionName = remember {
         try {
@@ -137,6 +145,20 @@ fun AboutScreen() {
 
         Spacer(modifier = Modifier.height(12.dp))
 
+        UpdateStatusCard(
+            currentVersion = versionName,
+            info = updateInfo,
+            checking = checkingUpdate,
+            error = updateError,
+            onCheck = onCheckUpdate,
+            onUpdate = {
+                val info = updateInfo
+                if (info != null) onOpenUpdate(info.apkUrl ?: info.releaseUrl)
+            }
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
         ElevatedCard(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text("模块信息", style = MaterialTheme.typography.titleSmall)
@@ -144,7 +166,7 @@ fun AboutScreen() {
                 InfoRow("应用包名", "io.github.vahuaer.bosshelper")
                 InfoRow("模块版本", "v$versionName")
                 InfoRow("作用域", "com.hpbr.bosszhipin")
-                InfoRow("运行环境", "LSPosed / Xposed API 82+")
+                InfoRow("运行环境", "LSPosed / Zygisk（Xposed API 82+ 兼容）")
                 InfoRow("界面框架", "Jetpack Compose + Material 3")
             }
         }

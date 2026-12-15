@@ -45,6 +45,7 @@ Zygisk 版与 LSPosed 版共用同一套 Hook 逻辑，控制端功能完全一�
 - BOSS 官方经验 / 学历要求过滤、同公司本地去重
 - 投递趋势、岗位分布、地区分布可视化分析
 - Material 3 Expressive 控制端 UI
+- 自动检测 GitHub Release 新版本并在仪表盘 / 关于页提示
 
 ## 构建
 
