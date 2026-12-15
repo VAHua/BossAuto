@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.3.17] - 2026-12-16
+
+### 新增 / 优化
+- **AI 设置预设扩充**：
+  - 新增 DeepSeek 官方（`deepseek-chat` / `deepseek-reasoner`）
+  - 新增阿里云百炼（通义千问 + DeepSeek）
+  - 新增智谱 AI（GLM-4 系列）
+  - 新增月之暗面 Kimi（8K / 32K / 128K）
+  - 新增 MiniMax、百度千帆、OpenAI、OpenRouter
+  - 硅基流动、火山引擎、讯飞星火补充多个常用模型预设
+  - 新增「预设模型」Chips，点击快速填入模型名；仍支持手动输入最新模型名或接入点 ID
+  - 切换服务商时自动带出对应 Base URL 与默认模型
+
 ## [1.3.16] - 2026-12-16
 
 ### 新增

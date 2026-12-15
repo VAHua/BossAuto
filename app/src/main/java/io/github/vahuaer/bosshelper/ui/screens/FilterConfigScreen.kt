@@ -750,8 +750,9 @@ fun FilterConfigScreen() {
         SectionCard(
             number = "7",
             title = "AI 设置",
-            subtitle = "支持硅基流动 / 讯飞星火 / 火山引擎 / 任意 OpenAI 兼容接口"
+            subtitle = "支持 DeepSeek / 硅基流动 / 火山引擎 / 阿里云百炼 / 讯飞星火 / 智谱 / Kimi / OpenAI 等"
         ) {
+            val currentPreset = AiConfigStore.preset(aiProvider)
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -763,9 +764,7 @@ fun FilterConfigScreen() {
                             aiProvider = preset.id
                             if (preset.id != "custom") {
                                 aiBaseUrl = preset.baseUrl
-                                if (aiModel.isBlank() || AiConfigStore.PRESETS.any { it.defaultModel == aiModel }) {
-                                    aiModel = preset.defaultModel
-                                }
+                                aiModel = preset.defaultModel
                             }
                         },
                         label = { Text(preset.label) }
@@ -774,16 +773,37 @@ fun FilterConfigScreen() {
             }
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = AiConfigStore.preset(aiProvider).hint,
+                text = currentPreset.hint,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            if (currentPreset.models.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = "预设模型（点击快速填入，也可在下方手动输入最新模型名）",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    currentPreset.models.forEach { modelPreset ->
+                        FilterChip(
+                            selected = aiModel == modelPreset.id,
+                            onClick = { aiModel = modelPreset.id },
+                            label = { Text(modelPreset.label) }
+                        )
+                    }
+                }
+            }
             Spacer(modifier = Modifier.height(10.dp))
             OutlinedTextField(
                 value = aiBaseUrl,
                 onValueChange = { aiBaseUrl = it },
                 label = { Text("API Base URL") },
-                placeholder = { Text("https://api.siliconflow.cn/v1") },
+                placeholder = { Text(currentPreset.baseUrl.ifBlank { "https://api.deepseek.com/v1" }) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 shape = RoundedCornerShape(18.dp)
@@ -803,7 +823,7 @@ fun FilterConfigScreen() {
                 value = aiModel,
                 onValueChange = { aiModel = it },
                 label = { Text("模型名称") },
-                placeholder = { Text("Qwen/Qwen2.5-7B-Instruct") },
+                placeholder = { Text(currentPreset.defaultModel.ifBlank { "deepseek-chat" }) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 shape = RoundedCornerShape(18.dp)

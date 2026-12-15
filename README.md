@@ -28,7 +28,7 @@
 
 - **控制端 App**：Material 3 Expressive 设计，包含仪表盘、配置、简历、黑名单、关于五个页面。
 - **Hook 端**：支持 LSPosed 模块和 Zygisk 独立注入两种模式，复用同一套 `BossHookEngine`。
-- **AI 能力**：支持硅基流动 / 讯飞星火 / 火山引擎 / 任意 OpenAI 兼容接口。
+- **AI 能力**：内置 DeepSeek / 硅基流动 / 火山引擎 / 阿里云百炼 / 讯飞星火 / 智谱 / Kimi / OpenAI 等常用接口与模型预设，也支持任意 OpenAI 兼容接口。
 - **双端通信**：通过 `ContentProvider` 跨进程通信，数据统一落在 Room 数据库。
 
 > ⚠️ 本项目仅用于学习 Android Hook 技术及提升个人求职投递效率，请遵守 BOSS 直聘用户协议与相关法律法规，使用风险自负。
@@ -72,14 +72,22 @@
 
 支持以下服务商，均使用 OpenAI 兼容的 `/chat/completions` 接口：
 
-| 服务商 | 默认 Base URL | 默认模型 | 说明 |
+| 服务商 | 默认 Base URL | 默认模型 | 内置模型预设 / 说明 |
 | --- | --- | --- | --- |
-| 硅基流动 | `https://api.siliconflow.cn/v1` | `Qwen/Qwen2.5-7B-Instruct` | 可改为 `deepseek-ai/DeepSeek-V3` 等 |
-| 讯飞星火 | `https://spark-api-open.xf-yun.com/v1` | `generalv3.5` | 可改为 `4.0Ultra` 等 |
-| 火山引擎 | `https://ark.cn-beijing.volces.com/api/v3` | `doubao-pro-32k` | 通常填写方舟接入点 ID，如 `ep-2024xxxx` |
-| 自定义 | 自行填写 | 自行填写 | 任意兼容 OpenAI 的接口 |
+| DeepSeek 官方 | `https://api.deepseek.com/v1` | `deepseek-chat` | `deepseek-chat`（V3）、`deepseek-reasoner`（R1） |
+| 硅基流动 | `https://api.siliconflow.cn/v1` | `deepseek-ai/DeepSeek-V3` | DeepSeek V3 / R1、Qwen2.5 7B / 72B、QwQ 32B、GLM-4 9B、Llama 3.3 70B |
+| 火山引擎 | `https://ark.cn-beijing.volces.com/api/v3` | `doubao-pro-32k` | 豆包 Pro / Lite / 1.5 Pro 32K、DeepSeek V3 / R1；也可填写方舟接入点 ID（`ep-...`） |
+| 阿里云百炼 | `https://dashscope.aliyuncs.com/compatible-mode/v1` | `qwen-plus` | 通义千问 Plus / Turbo / Max / Long、DeepSeek V3 / R1 |
+| 讯飞星火 | `https://spark-api-open.xf-yun.com/v1` | `generalv3.5` | 4.0Ultra、Max 32K、Pro 128K、General 3.5、Lite |
+| 智谱 AI | `https://open.bigmodel.cn/api/paas/v4` | `glm-4-flash` | GLM-4 Plus / Flash / Air / Long |
+| 月之暗面 Kimi | `https://api.moonshot.cn/v1` | `moonshot-v1-8k` | Kimi 8K / 32K / 128K |
+| MiniMax | `https://api.minimax.chat/v1` | `abab6.5s-chat` | abab6.5s、abab6.5、MiniMax-Text-01 |
+| 百度千帆 | `https://qianfan.baidubce.com/v2` | `ernie-4.0-turbo-8k` | 文心 4.0 Turbo / 4.0 / 3.5、DeepSeek V3 / R1 |
+| OpenAI | `https://api.openai.com/v1` | `gpt-4o-mini` | GPT-4o mini、GPT-4o、GPT-4.1 mini、GPT-4.1 |
+| OpenRouter | `https://openrouter.ai/api/v1` | `deepseek/deepseek-chat` | DeepSeek、GPT-4o mini、Gemini 2.0 Flash、Claude 3.5 Sonnet |
+| 自定义 / 本地 | 自行填写 | 自行填写 | 任意兼容 OpenAI 的接口，如 OneAPI、NewAPI、Ollama |
 
-配置项：Base URL、API Key、模型名称，并支持 **测试 AI 连接**。
+配置项：Base URL、API Key、模型名称；每个服务商都内置多个常用模型预设，可点击快速填入，也可以手动输入最新模型名或火山方舟接入点 ID；支持 **测试 AI 连接**。
 
 AI 聊天功能（在聊天页打开时生效）：
 
@@ -157,7 +165,7 @@ AI 聊天功能（在聊天页打开时生效）：
 
 ### LSPosed 模式
 
-1. 下载并安装 `BOSS_Auto_v1.3.16.apk`。
+1. 下载并安装 `BOSS_Auto_v1.3.17.apk`。
 2. 打开 LSPosed → 模块 → 启用 **BOSS Auto**。
 3. 作用域勾选 **BOSS 直聘（com.hpbr.bosszhipin）**。
 4. 强制停止 BOSS 直聘。
@@ -168,8 +176,8 @@ AI 聊天功能（在聊天页打开时生效）：
 ### Zygisk 独立模式
 
 1. 确保 Magisk / KernelSU 已启用 Zygisk。
-2. 刷入 `BOSS_Auto_Zygisk_v1.3.16.zip`，重启手机。
-3. 安装控制端 APK `BOSS_Auto_v1.3.16.apk`。
+2. 刷入 `BOSS_Auto_Zygisk_v1.3.17.zip`，重启手机。
+3. 安装控制端 APK `BOSS_Auto_v1.3.17.apk`。
 4. **在 LSPosed 中停用 BOSS Auto 对 BOSS 直聘的作用域**，避免重复 Hook。
 5. 强制停止 BOSS 直聘，再打开。
 
