@@ -49,7 +49,7 @@ BOSS 直聘全自动投递与 AI 求职助手，支持 LSPosed / Zygisk 双模�
 
 ## 相关项目与作者其他作品
 
-- **智联招聘版 Android 插件（智联 Auto）**：[GitHub](https://github.com/VAHua/ZhilianAuto) ｜ [最新 Release](https://github.com/VAHua/ZhilianAuto/releases/latest)
+- **智联招聘版 Android 插件（智联 Auto）**：[GitHub](https://github.com/VAHua/ZhilianAuto) ｜ [最新 Release](https://github.com/VAHua/ZhilianAuto/releases/latest) ｜ [Xposed 仓库](https://github.com/Xposed-Modules-Repo/io.github.vahuaer.zhilianhelper)
 - **浏览器脚本 · BOSS海投助手**：[Greasy Fork](https://greasyfork.org/zh-CN/scripts/611004-boss%E6%B5%B7%E6%8A%95%E5%8A%A9%E6%89%8B) ｜ [ScriptCat](https://scriptcat.org/zh-CN/script-show-page/9655)
 - **浏览器脚本 · 智联海投助手**：[Greasy Fork](https://greasyfork.org/zh-CN/scripts/611163-%E6%99%BA%E8%81%94%E6%B5%B7%E6%8A%95%E5%8A%A9%E6%89%8B) ｜ [ScriptCat](https://scriptcat.org/zh-CN/script-show-page/9670)
 
