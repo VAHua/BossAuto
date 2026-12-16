@@ -168,7 +168,7 @@ AI 聊天功能（在聊天页打开时生效）：
 
 ### LSPosed 模式
 
-1. 下载并安装 `BOSS_Auto_v1.3.18.apk`。
+1. 下载并安装 `BOSS_Auto_v1.3.19.apk`。
 2. 打开 LSPosed → 模块 → 启用 **BOSS Auto**。
 3. 作用域勾选 **BOSS 直聘（com.hpbr.bosszhipin）**。
 4. 强制停止 BOSS 直聘。
@@ -179,8 +179,8 @@ AI 聊天功能（在聊天页打开时生效）：
 ### Zygisk 独立模式
 
 1. 确保 Magisk / KernelSU 已启用 Zygisk。
-2. 刷入 `BOSS_Auto_Zygisk_v1.3.18.zip`，重启手机。
-3. 安装控制端 APK `BOSS_Auto_v1.3.18.apk`。
+2. 刷入 `BOSS_Auto_Zygisk_v1.3.19.zip`，重启手机。
+3. 安装控制端 APK `BOSS_Auto_v1.3.19.apk`。
 4. **在 LSPosed 中停用 BOSS Auto 对 BOSS 直聘的作用域**，避免重复 Hook。
 5. 强制停止 BOSS 直聘，再打开。
 

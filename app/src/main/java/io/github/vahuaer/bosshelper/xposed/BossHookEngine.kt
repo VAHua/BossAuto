@@ -271,7 +271,7 @@ object BossHookEngine {
 
     private fun sendHeartbeat(activity: Activity) {
         val now = System.currentTimeMillis()
-        if (now - lastHeartbeatAt < 5000L) return
+        if (now - lastHeartbeatAt < 2500L) return
         lastHeartbeatAt = now
         IpcClient.heartbeat(activity, true)
     }

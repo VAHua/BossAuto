@@ -21,10 +21,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import io.github.vahuaer.bosshelper.BossApplication
 import io.github.vahuaer.bosshelper.data.ConfigRepository
 import io.github.vahuaer.bosshelper.data.entity.DeliveryLogEntity
@@ -56,6 +59,7 @@ fun DashboardScreen(
     val scope = rememberCoroutineScope()
     val dao = remember { BossApplication.getInstance().database.bossDao() }
     val prefs = remember { ConfigRepository.getPrefs(context) }
+    val lifecycleOwner = LocalLifecycleOwner.current
 
     var isAutoEnabled by remember {
         mutableStateOf(ConfigRepository.isAutoEnabled(context))
@@ -66,26 +70,43 @@ fun DashboardScreen(
     var selectedLogFilter by remember { mutableStateOf("ALL") }
     var showAnalytics by remember { mutableStateOf(false) }
 
-    // 模块心跳：每 2 秒刷新一次状态
+    // 每次进入页面 / 从后台回到前台都重新探测 Hook；心跳每 2 秒刷新一次状态
     var nowTick by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                ConfigRepository.beginHookProbe(context)
+                nowTick = System.currentTimeMillis()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     LaunchedEffect(Unit) {
+        ConfigRepository.beginHookProbe(context)
+        nowTick = System.currentTimeMillis()
         while (true) {
-            nowTick = System.currentTimeMillis()
             delay(2000)
+            nowTick = System.currentTimeMillis()
         }
     }
     val lastHeartbeat = remember(nowTick) { ConfigRepository.getLastHeartbeat(context) }
     val hookLoaded = remember(nowTick) { ConfigRepository.isHookLoaded(context) }
+    val probeStartedAt = remember(nowTick) { ConfigRepository.getHookProbeStarted(context) }
+    val probeAge = if (probeStartedAt > 0L) (nowTick - probeStartedAt).coerceAtLeast(0L) else Long.MAX_VALUE
+    val probing = !hookLoaded && probeAge < 5_000L
     val heartbeatAge = if (lastHeartbeat > 0) nowTick - lastHeartbeat else Long.MAX_VALUE
-    val hookRunning = heartbeatAge < 15_000
+    val hookRunning = hookLoaded && heartbeatAge < 15_000
     val hookStatusText = when {
         hookRunning -> "模块运行中 · 心跳 ${(heartbeatAge / 1000).coerceAtLeast(0)}s 前"
         hookLoaded -> "模块已加载 · 打开 BOSS 直聘后开始工作"
+        probing -> "正在检测模块状态..."
         else -> "未检测到模块，请确认 LSPosed / Zygisk 已启用并勾选 BOSS 直聘"
     }
     val hookStatusColor = when {
         hookRunning -> MaterialTheme.colorScheme.primary
         hookLoaded -> MaterialTheme.colorScheme.tertiary
+        probing -> MaterialTheme.colorScheme.onSurfaceVariant
         else -> MaterialTheme.colorScheme.error
     }
 

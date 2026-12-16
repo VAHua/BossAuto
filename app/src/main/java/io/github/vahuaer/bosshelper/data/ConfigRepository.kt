@@ -23,6 +23,7 @@ object ConfigRepository {
     const val KEY_GREETING_BACK = "auto_back_after_greet"
     const val KEY_HOOK_LOADED = "hook_loaded"
     const val KEY_LAST_HEARTBEAT = "last_heartbeat"
+    const val KEY_HOOK_PROBE_STARTED = "hook_probe_started"
     const val KEY_FAST_MODE = "fast_mode"
     const val KEY_NETWORK_PROBE = "network_probe"
     const val KEY_DIRECT_APPLY = "direct_apply"
@@ -67,6 +68,22 @@ object ConfigRepository {
 
     fun getLastHeartbeat(context: Context): Long =
         getPrefs(context).getLong(KEY_LAST_HEARTBEAT, 0L)
+
+    /**
+     * 每次进入控制端 / 从后台回到前台时调用：
+     * 清空历史 Hook 心跳，重新等待目标应用里的模块上报一次新的心跳，
+     * 避免取消 LSPosed 作用域后仍显示上次残留的“模块已加载”。
+     */
+    fun beginHookProbe(context: Context) {
+        getPrefs(context).edit()
+            .putBoolean(KEY_HOOK_LOADED, false)
+            .putLong(KEY_LAST_HEARTBEAT, 0L)
+            .putLong(KEY_HOOK_PROBE_STARTED, System.currentTimeMillis())
+            .apply()
+    }
+
+    fun getHookProbeStarted(context: Context): Long =
+        getPrefs(context).getLong(KEY_HOOK_PROBE_STARTED, 0L)
 
     fun loadFilterConfig(context: Context, blackCompanies: List<String>): JobFilterEngine.FilterConfig {
         val prefs = getPrefs(context)

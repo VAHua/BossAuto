@@ -178,9 +178,13 @@ object IpcClient {
     }
 
     fun heartbeat(context: Context, loaded: Boolean = true) {
+        val sentAt = System.currentTimeMillis()
         ioExecutor.execute {
             try {
-                val extras = Bundle().apply { putBoolean("loaded", loaded) }
+                val extras = Bundle().apply {
+                    putBoolean("loaded", loaded)
+                    putLong("sent_at", sentAt)
+                }
                 context.contentResolver.call(
                     PROVIDER_URI,
                     IpcContract.METHOD_HEARTBEAT,
