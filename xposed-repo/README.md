@@ -53,8 +53,8 @@ BOSS 直聘全自动投递与 AI 求职助手，支持 LSPosed / Zygisk 双模�
 
 ## 友情链接
 
-- **智联海投助手（浏览器脚本）**：[Greasy Fork](https://greasyfork.org/zh-CN/scripts/611163-%E6%99%BA%E8%81%94%E6%B5%B7%E6%8A%95%E5%8A%A9%E6%89%8B) ｜ [ScriptCat](https://scriptcat.org/zh-CN/script-show-page/9670)
-- **BOSS海投助手（浏览器脚本）**：[Greasy Fork](https://greasyfork.org/zh-CN/scripts/611004-boss%E6%B5%B7%E6%8A%95%E5%8A%A9%E6%89%8B) ｜ [ScriptCat](https://scriptcat.org/zh-CN/script-show-page/9655)
+- **智联海投助手（浏览器脚本）**：[Greasy Fork](https://greasyfork.org/zh-CN/scripts/611163-ai-%E6%99%BA%E8%81%94%E6%B5%B7%E6%8A%95%E5%8A%A9%E6%89%8B) ｜ [ScriptCat](https://scriptcat.org/zh-CN/script-show-page/9670)
+- **BOSS海投助手（浏览器脚本）**：[Greasy Fork](https://greasyfork.org/zh-CN/scripts/611004-ai-boss%E6%B5%B7%E6%8A%95%E5%8A%A9%E6%89%8B) ｜ [ScriptCat](https://scriptcat.org/zh-CN/script-show-page/9655)
 
 ## 支持作者
 
