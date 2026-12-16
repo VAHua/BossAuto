@@ -21,6 +21,8 @@
 > 作者：**by.酷安：苏格拉没有底寻雾启示**
 > 包名：`io.github.vahuaer.bosshelper`
 > 仓库：https://github.com/VAHua/BossAuto
+> Release：https://github.com/VAHua/BossAuto/releases/latest
+> Xposed 仓库：https://github.com/Xposed-Modules-Repo/io.github.vahuaer.bosshelper
 
 ## ✨ 项目简介
 
@@ -253,12 +255,11 @@ tools/                    # 发布、Zygisk 构建脚本
 xposed-repo/              # Xposed Modules Repo 元数据
 ```
 
-## 🔗 作者其他作品
+## 🔗 相关项目与作者其他作品
 
-作者还维护了浏览器脚本版本 **BOSS海投助手**，欢迎按需使用：
-
-- **Greasy Fork**：[BOSS海投助手](https://greasyfork.org/zh-CN/scripts/611004-boss%E6%B5%B7%E6%8A%95%E5%8A%A9%E6%89%8B)
-- **ScriptCat**：[BOSS海投助手](https://scriptcat.org/zh-CN/script-show-page/9655)
+- **智联招聘版 Android 插件（智联 Auto）**：[GitHub](https://github.com/VAHua/ZhilianAuto) ｜ [最新 Release](https://github.com/VAHua/ZhilianAuto/releases/latest) ｜ [Xposed 仓库](https://github.com/Xposed-Modules-Repo/io.github.vahuaer.zhilianhelper)
+- **浏览器脚本 · BOSS海投助手**：[Greasy Fork](https://greasyfork.org/zh-CN/scripts/611004-boss%E6%B5%B7%E6%8A%95%E5%8A%A9%E6%89%8B) ｜ [ScriptCat](https://scriptcat.org/zh-CN/script-show-page/9655)
+- **浏览器脚本 · 智联海投助手**：[Greasy Fork](https://greasyfork.org/zh-CN/scripts/611163-%E6%99%BA%E8%81%94%E6%B5%B7%E6%8A%95%E5%8A%A9%E6%89%8B) ｜ [ScriptCat](https://scriptcat.org/zh-CN/script-show-page/9670)
 
 ## ❤️ 支持作者
 
