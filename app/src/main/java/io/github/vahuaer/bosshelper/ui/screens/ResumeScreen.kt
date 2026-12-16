@@ -54,6 +54,7 @@ import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.extra.SuperDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.MiuixPopupUtil
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -183,7 +184,7 @@ fun ResumeScreen() {
         SuperDialog(
             show = showGreetingDialog,
             title = "AI 生成的自我介绍",
-            onDismissRequest = { showGreetingDialog.value = false }
+            onDismissRequest = { MiuixPopupUtil.dismissDialog(showGreetingDialog) }
         ) {
             Column(
                 modifier = Modifier
@@ -203,7 +204,7 @@ fun ResumeScreen() {
                 text = "替换现有",
                 onClick = {
                     applyGreeting(generatedGreeting, append = false)
-                    showGreetingDialog.value = false
+                    MiuixPopupUtil.dismissDialog(showGreetingDialog)
                 },
                 modifier = Modifier.fillMaxWidth(),
                 compact = true
@@ -213,7 +214,7 @@ fun ResumeScreen() {
                 text = "追加到招呼语池",
                 onClick = {
                     applyGreeting(generatedGreeting, append = true)
-                    showGreetingDialog.value = false
+                    MiuixPopupUtil.dismissDialog(showGreetingDialog)
                 },
                 modifier = Modifier.fillMaxWidth(),
                 compact = true
@@ -226,7 +227,7 @@ fun ResumeScreen() {
                 MiuixLinkButton(
                     text = "取消",
                     color = MiuixTheme.colorScheme.onSurfaceSecondary,
-                    onClick = { showGreetingDialog.value = false }
+                    onClick = { MiuixPopupUtil.dismissDialog(showGreetingDialog) }
                 )
             }
         }

@@ -131,7 +131,13 @@ class MainActivity : ComponentActivity() {
                             selected = selectedTab,
                             onClick = { index ->
                                 navController.navigate(routes[index]) {
+                                    // 底部导航只保留「仪表盘 + 当前二级页」两层，
+                                    // 返回手势/返回键先退出二级页回到仪表盘，不再回到上一个操作页。
+                                    popUpTo(navController.graph.startDestinationId) {
+                                        saveState = true
+                                    }
                                     launchSingleTop = true
+                                    restoreState = true
                                 }
                             }
                         )

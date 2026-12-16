@@ -45,6 +45,7 @@ import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.extra.SuperDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.MiuixPopupUtil
 import top.yukonga.miuix.kmp.utils.SmoothRoundedCornerShape
 
 @Composable
@@ -59,9 +60,9 @@ fun AboutScreen(
     val versionName = remember {
         try {
             @Suppress("DEPRECATION")
-            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.4.0"
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.4.1"
         } catch (t: Throwable) {
-            "1.4.0"
+            "1.4.1"
         }
     }
     var previewLabel by remember { mutableStateOf("") }
@@ -280,7 +281,7 @@ fun AboutScreen(
         SuperDialog(
             show = showPreview,
             title = previewLabel,
-            onDismissRequest = { showPreview.value = false }
+            onDismissRequest = { MiuixPopupUtil.dismissDialog(showPreview) }
         ) {
             Surface(
                 modifier = Modifier
@@ -316,7 +317,7 @@ fun AboutScreen(
             Spacer(Modifier.height(14.dp))
             MiuixTonalButton(
                 text = "关闭",
-                onClick = { showPreview.value = false },
+                onClick = { MiuixPopupUtil.dismissDialog(showPreview) },
                 modifier = Modifier.fillMaxWidth(),
                 compact = true
             )

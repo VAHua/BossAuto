@@ -45,6 +45,7 @@ import top.yukonga.miuix.kmp.extra.SuperCheckbox
 import top.yukonga.miuix.kmp.extra.SuperDialog
 import top.yukonga.miuix.kmp.extra.SuperSwitch
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.MiuixPopupUtil
 import top.yukonga.miuix.kmp.utils.SmoothRoundedCornerShape
 
 /** Miuix 色彩体系里没有 error 色，这里补一个在明暗主题下都醒目的危险色。 */
@@ -499,7 +500,11 @@ fun MiuixAlertDialog(
     SuperDialog(
         show = show,
         title = title,
-        onDismissRequest = onDismissRequest
+        onDismissRequest = {
+            // SuperDialog 通过全局 MiuixPopupUtil 弹出，必须调用 dismissDialog 才会真正关闭
+            MiuixPopupUtil.dismissDialog(show)
+            onDismissRequest()
+        }
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
@@ -513,7 +518,10 @@ fun MiuixAlertDialog(
             ) {
                 if (dismissText.isNotEmpty()) {
                     Surface(
-                        onClick = onDismissRequest,
+                        onClick = {
+                            MiuixPopupUtil.dismissDialog(show)
+                            onDismissRequest()
+                        },
                         modifier = Modifier.weight(1f),
                         shape = SmoothRoundedCornerShape(15.dp),
                         color = MiuixTheme.colorScheme.secondaryVariant
@@ -533,7 +541,10 @@ fun MiuixAlertDialog(
                 }
                 if (confirmText != null && onConfirm != null) {
                     Surface(
-                        onClick = onConfirm,
+                        onClick = {
+                            onConfirm()
+                            MiuixPopupUtil.dismissDialog(show)
+                        },
                         enabled = confirmEnabled,
                         modifier = Modifier.weight(1f),
                         shape = SmoothRoundedCornerShape(15.dp),

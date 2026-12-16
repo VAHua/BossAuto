@@ -54,6 +54,7 @@ import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.extra.SuperDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.MiuixPopupUtil
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -203,7 +204,7 @@ fun FilterConfigScreen() {
         SuperDialog(
             show = showProfileDialog,
             title = "保存为求职配置方案",
-            onDismissRequest = { showProfileDialog.value = false }
+            onDismissRequest = { MiuixPopupUtil.dismissDialog(showProfileDialog) }
         ) {
             MiuixTextField(
                 value = newProfileName,
@@ -220,7 +221,7 @@ fun FilterConfigScreen() {
             ) {
                 MiuixTonalButton(
                     text = "取消",
-                    onClick = { showProfileDialog.value = false },
+                    onClick = { MiuixPopupUtil.dismissDialog(showProfileDialog) },
                     modifier = Modifier.weight(1f),
                     compact = true
                 )
@@ -249,7 +250,7 @@ fun FilterConfigScreen() {
                                 )
                             }
                             newProfileName = ""
-                            showProfileDialog.value = false
+                            MiuixPopupUtil.dismissDialog(showProfileDialog)
                             Toast.makeText(context, "方案 [$name] 已保存", Toast.LENGTH_SHORT).show()
                         }
                     },
@@ -393,7 +394,7 @@ fun FilterConfigScreen() {
                 SuperDialog(
                     show = statusExpanded,
                     title = "招聘者状态（多选）",
-                    onDismissRequest = { statusExpanded.value = false }
+                    onDismissRequest = { MiuixPopupUtil.dismissDialog(statusExpanded) }
                 ) {
                     Column(
                         modifier = Modifier
@@ -425,7 +426,7 @@ fun FilterConfigScreen() {
                     Spacer(Modifier.height(12.dp))
                     MiuixPrimaryButton(
                         text = "完成",
-                        onClick = { statusExpanded.value = false },
+                        onClick = { MiuixPopupUtil.dismissDialog(statusExpanded) },
                         modifier = Modifier.fillMaxWidth(),
                         compact = true
                     )

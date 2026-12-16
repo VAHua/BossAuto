@@ -74,6 +74,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.extra.SuperDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.HorizontalDivider
+import top.yukonga.miuix.kmp.utils.MiuixPopupUtil
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -689,7 +690,7 @@ private fun AnalyticsDialog(
         show = show,
         title = "投递数据分析",
         summary = "共 ${records.size} 条投递记录",
-        onDismissRequest = { show.value = false }
+        onDismissRequest = { MiuixPopupUtil.dismissDialog(show) }
     ) {
         Column(
             modifier = Modifier
@@ -727,7 +728,7 @@ private fun AnalyticsDialog(
         Spacer(Modifier.height(14.dp))
         MiuixTonalButton(
             text = "关闭",
-            onClick = { show.value = false },
+            onClick = { MiuixPopupUtil.dismissDialog(show) },
             modifier = Modifier.fillMaxWidth(),
             compact = true
         )
