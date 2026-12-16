@@ -8,16 +8,36 @@ import android.net.Uri
 import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -25,7 +45,7 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import io.github.vahuaer.bosshelper.BossApplication
@@ -34,16 +54,31 @@ import io.github.vahuaer.bosshelper.data.entity.DeliveryLogEntity
 import io.github.vahuaer.bosshelper.data.entity.DeliveryRecordEntity
 import io.github.vahuaer.bosshelper.data.entity.StatsEntity
 import io.github.vahuaer.bosshelper.service.KeepAliveService
+import io.github.vahuaer.bosshelper.ui.components.MiuixCard
+import io.github.vahuaer.bosshelper.ui.components.MiuixCheckRow
+import io.github.vahuaer.bosshelper.ui.components.MiuixChip
+import io.github.vahuaer.bosshelper.ui.components.MiuixError
+import io.github.vahuaer.bosshelper.ui.components.MiuixLinkButton
+import io.github.vahuaer.bosshelper.ui.components.MiuixPageHeader
+import io.github.vahuaer.bosshelper.ui.components.MiuixPrimaryButton
+import io.github.vahuaer.bosshelper.ui.components.MiuixProgressBar
+import io.github.vahuaer.bosshelper.ui.components.MiuixSuccess
+import io.github.vahuaer.bosshelper.ui.components.MiuixTag
+import io.github.vahuaer.bosshelper.ui.components.MiuixTonalButton
 import io.github.vahuaer.bosshelper.ui.components.UpdateAvailableBanner
 import io.github.vahuaer.bosshelper.update.UpdateInfo
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.Switch
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.extra.SuperDialog
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.HorizontalDivider
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DashboardScreen(
     stats: StatsEntity?,
@@ -61,14 +96,10 @@ fun DashboardScreen(
     val prefs = remember { ConfigRepository.getPrefs(context) }
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    var isAutoEnabled by remember {
-        mutableStateOf(ConfigRepository.isAutoEnabled(context))
-    }
-    var isFloatWindow by remember {
-        mutableStateOf(ConfigRepository.isFloatWindowEnabled(context))
-    }
+    var isAutoEnabled by remember { mutableStateOf(ConfigRepository.isAutoEnabled(context)) }
+    var isFloatWindow by remember { mutableStateOf(ConfigRepository.isFloatWindowEnabled(context)) }
     var selectedLogFilter by remember { mutableStateOf("ALL") }
-    var showAnalytics by remember { mutableStateOf(false) }
+    val showAnalytics = remember { mutableStateOf(false) }
 
     // 每次进入页面 / 从后台回到前台都重新探测 Hook；心跳每 2 秒刷新一次状态
     var nowTick by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -104,10 +135,10 @@ fun DashboardScreen(
         else -> "未检测到模块，请确认 LSPosed / Zygisk 已启用并勾选 BOSS 直聘"
     }
     val hookStatusColor = when {
-        hookRunning -> MaterialTheme.colorScheme.primary
-        hookLoaded -> MaterialTheme.colorScheme.tertiary
-        probing -> MaterialTheme.colorScheme.onSurfaceVariant
-        else -> MaterialTheme.colorScheme.error
+        hookRunning -> MiuixTheme.colorScheme.primary
+        hookLoaded -> MiuixSuccess
+        probing -> MiuixTheme.colorScheme.onBackgroundVariant
+        else -> MiuixError
     }
 
     LaunchedEffect(Unit) {
@@ -132,39 +163,82 @@ fun DashboardScreen(
     }
     val todaySuccess = stats?.todaySuccessCount ?: 0
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp)
-    ) {
-        // 顶部标题与主控卡片
-        ElevatedCard(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(28.dp),
-            colors = CardDefaults.elevatedCardColors(
-                containerColor = if (isAutoEnabled) {
-                    MaterialTheme.colorScheme.primaryContainer
-                } else {
-                    MaterialTheme.colorScheme.surfaceVariant
-                }
+    fun launchTargetApp() {
+        val launchIntent = context.packageManager.getLaunchIntentForPackage("com.hpbr.bosszhipin")
+        if (launchIntent != null) {
+            context.startActivity(launchIntent)
+        } else {
+            Toast.makeText(context, "未检测到安装 BOSS直聘", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun openBatterySettings() {
+        try {
+            val intent = Intent(
+                Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                Uri.parse("package:com.hpbr.bosszhipin")
             )
+            context.startActivity(intent)
+        } catch (t: Throwable) {
+            try {
+                context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            } catch (_: Throwable) {
+                Toast.makeText(context, "无法打开电池优化设置", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        MiuixPageHeader(
+            title = "仪表盘",
+            subtitle = "BOSS Auto · 今日已投递 $todaySuccess / $maxDailyLimit"
+        )
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .padding(horizontal = 16.dp)
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
+            // 主控卡片
+            MiuixCard(
+                modifier = Modifier.fillMaxWidth(),
+                color = if (isAutoEnabled) {
+                    MiuixTheme.colorScheme.tertiaryContainer
+                } else {
+                    MiuixTheme.colorScheme.surface
+                },
+                insideMargin = PaddingValues(16.dp)
+            ) {
+                val primaryTextColor = if (isAutoEnabled) {
+                    MiuixTheme.colorScheme.onTertiaryContainer
+                } else {
+                    MiuixTheme.colorScheme.onSurface
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (isAutoEnabled) "自动投递：运行中" else "自动投递：已暂停",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = if (isAutoEnabled) "自动投递：运行中" else "自动投递：已暂停",
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = primaryTextColor
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            MiuixTag(
+                                text = if (isAutoEnabled) "运行" else "暂停",
+                                color = if (isAutoEnabled) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.secondaryContainer,
+                                contentColor = if (isAutoEnabled) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSurfaceSecondary
+                            )
+                        }
+                        Spacer(Modifier.height(4.dp))
                         Text(
                             text = "今日已投递 $todaySuccess / $maxDailyLimit 个岗位",
-                            style = MaterialTheme.typography.bodySmall
+                            fontSize = 13.sp,
+                            color = primaryTextColor.copy(alpha = 0.72f)
                         )
                     }
                     Switch(
@@ -190,229 +264,221 @@ fun DashboardScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
-                LinearProgressIndicator(
-                    progress = { (todaySuccess.toFloat() / maxDailyLimit.coerceAtLeast(1)).coerceIn(0f, 1f) },
-                    modifier = Modifier.fillMaxWidth()
+                Spacer(Modifier.height(12.dp))
+                MiuixProgressBar(
+                    progress = todaySuccess.toFloat() / maxDailyLimit.coerceAtLeast(1)
                 )
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         modifier = Modifier
                             .size(8.dp)
                             .background(hookStatusColor, CircleShape)
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(Modifier.width(6.dp))
                     Text(
                         text = hookStatusText,
-                        style = MaterialTheme.typography.bodySmall,
+                        fontSize = 12.5.sp,
+                        lineHeight = 17.sp,
                         color = hookStatusColor
                     )
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(Modifier.height(12.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(
-                            checked = isFloatWindow,
-                            onCheckedChange = {
-                                isFloatWindow = it
-                                ConfigRepository.setFloatWindowEnabled(context, it)
-                            }
-                        )
-                        Text("BOSS内显示悬浮控制窗", style = MaterialTheme.typography.bodySmall)
-                    }
-
-                    FilledTonalButton(
-                        onClick = {
-                            val launchIntent = context.packageManager.getLaunchIntentForPackage("com.hpbr.bosszhipin")
-                            if (launchIntent != null) {
-                                context.startActivity(launchIntent)
-                            } else {
-                                Toast.makeText(context, "未检测到安装 BOSS直聘", Toast.LENGTH_SHORT).show()
-                            }
-                        }
-                    ) {
-                        Text("启动 BOSS直聘")
-                    }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    TextButton(
-                        onClick = {
-                            try {
-                                val intent = Intent(
-                                    Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                                    Uri.parse("package:com.hpbr.bosszhipin")
-                                )
-                                context.startActivity(intent)
-                            } catch (t: Throwable) {
-                                try {
-                                    context.startActivity(
-                                        Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-                                    )
-                                } catch (_: Throwable) {
-                                    Toast.makeText(context, "无法打开电池优化设置", Toast.LENGTH_SHORT).show()
-                                }
-                            }
-                        }
-                    ) {
-                        Text("为 BOSS 直聘开启后台保活")
-                    }
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        if (updateInfo?.hasUpdate == true) {
-            UpdateAvailableBanner(
-                info = updateInfo,
-                checking = checkingUpdate,
-                onRecheck = onCheckUpdate,
-                onUpdate = { onOpenUpdate(updateInfo.apkUrl ?: updateInfo.releaseUrl) }
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-        }
-
-        // 仪表盘统计矩阵 (扫描、匹配、成功、跳过、失败)
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatCard("扫描数量", stats?.scanCount ?: 0, Modifier.weight(1f))
-            StatCard("匹配数量", stats?.matchCount ?: 0, Modifier.weight(1f))
-            StatCard("成功投递", stats?.successCount ?: 0, Modifier.weight(1f))
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatCard("跳过数量", stats?.skipCount ?: 0, Modifier.weight(1f))
-            StatCard("失败数量", stats?.failCount ?: 0, Modifier.weight(1f))
-            OutlinedCard(
-                modifier = Modifier.weight(1f),
-                onClick = {
-                    scope.launch {
-                        dao.updateStats(StatsEntity(id = 1))
-                        Toast.makeText(context, "统计已重置", Toast.LENGTH_SHORT).show()
-                    }
-                }
-            ) {
-                Column(
-                    modifier = Modifier
-                        .padding(12.dp)
-                        .fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text("统计管理", style = MaterialTheme.typography.labelMedium)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("重置清零", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-        DeliveryAnalyticsCard(deliveryRecords) { showAnalytics = true }
-        if (showAnalytics) {
-            AnalyticsDialog(deliveryRecords) { showAnalytics = false }
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // 日志标题与操作栏
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("实时投递日志 (${logs.size})", style = MaterialTheme.typography.titleMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                TextButton(
-                    onClick = {
-                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        val exportText = logs.joinToString("\n") {
-                            "[${formatTime(it.timestamp)}][${it.type}] ${it.message}"
-                        }
-                        clipboard.setPrimaryClip(ClipData.newPlainText("BOSS_AUTO_LOGS", exportText))
-                        Toast.makeText(context, "已复制全部日志到剪贴板", Toast.LENGTH_SHORT).show()
-                    }
-                ) {
-                    Text("导出日志")
-                }
-                TextButton(
-                    onClick = {
-                        scope.launch {
-                            dao.clearLogs()
-                            Toast.makeText(context, "日志已清空", Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                ) {
-                    Text("清空")
-                }
-            }
-        }
-
-        // 日志级别过滤 Chip
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            listOf("ALL" to "全部", "SUCCESS" to "成功", "SKIP" to "跳过", "WARN" to "警告", "INFO" to "信息").forEach { (key, label) ->
-                FilterChip(
-                    selected = selectedLogFilter == key,
-                    onClick = { selectedLogFilter = key },
-                    label = { Text(label) }
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        val filteredLogs = remember(logs, selectedLogFilter) {
-            if (selectedLogFilter == "ALL") logs else logs.filter { it.type == selectedLogFilter }
-        }
-
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-        ) {
-            if (filteredLogs.isEmpty()) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(
-                        text = "暂无投递日志，开启开关并打开 BOSS直聘 职位列表页即可自动运行",
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(24.dp)
+                    MiuixPrimaryButton(
+                        text = "启动 BOSS直聘",
+                        onClick = { launchTargetApp() },
+                        modifier = Modifier.weight(1f),
+                        compact = true
+                    )
+                    MiuixTonalButton(
+                        text = "后台保活",
+                        onClick = { openBatterySettings() },
+                        modifier = Modifier.weight(1f),
+                        compact = true,
+                        containerColor = MiuixTheme.colorScheme.surface,
+                        contentColor = MiuixTheme.colorScheme.primary
                     )
                 }
-            } else {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(10.dp)
-                ) {
-                    items(filteredLogs) { log ->
-                        val tagColor = when (log.type) {
-                            "SUCCESS" -> MaterialTheme.colorScheme.primary
-                            "WARN", "ERROR" -> MaterialTheme.colorScheme.error
-                            "SKIP" -> MaterialTheme.colorScheme.secondary
-                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                Spacer(Modifier.height(4.dp))
+                MiuixCheckRow(
+                    title = "BOSS内显示悬浮控制窗",
+                    checked = isFloatWindow,
+                    onCheckedChange = {
+                        isFloatWindow = it
+                        ConfigRepository.setFloatWindowEnabled(context, it)
+                    }
+                )
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            if (updateInfo?.hasUpdate == true) {
+                UpdateAvailableBanner(
+                    info = updateInfo,
+                    checking = checkingUpdate,
+                    onRecheck = onCheckUpdate,
+                    onUpdate = { onOpenUpdate(updateInfo.apkUrl ?: updateInfo.releaseUrl) }
+                )
+                Spacer(Modifier.height(12.dp))
+            }
+
+            // 统计矩阵
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatCard("扫描数量", stats?.scanCount ?: 0, Modifier.weight(1f))
+                StatCard("匹配数量", stats?.matchCount ?: 0, Modifier.weight(1f))
+                StatCard("成功投递", stats?.successCount ?: 0, Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatCard("跳过数量", stats?.skipCount ?: 0, Modifier.weight(1f))
+                StatCard("失败数量", stats?.failCount ?: 0, Modifier.weight(1f))
+                MiuixCard(
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        scope.launch {
+                            dao.updateStats(StatsEntity(id = 1))
+                            Toast.makeText(context, "统计已重置", Toast.LENGTH_SHORT).show()
                         }
+                    },
+                    cornerRadius = 16.dp,
+                    insideMargin = PaddingValues(horizontal = 8.dp, vertical = 12.dp)
+                ) {
+                    Text(
+                        text = "统计管理",
+                        fontSize = 11.5.sp,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "重置清零",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MiuixTheme.colorScheme.primary,
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            DeliveryAnalyticsCard(deliveryRecords) { showAnalytics.value = true }
+            if (showAnalytics.value) {
+                AnalyticsDialog(deliveryRecords, showAnalytics)
+            }
+
+            Spacer(Modifier.height(14.dp))
+
+            // 日志标题与操作栏
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "实时投递日志 (${logs.size})",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MiuixTheme.colorScheme.onBackground
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    MiuixLinkButton(
+                        text = "导出日志",
+                        onClick = {
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            val exportText = logs.joinToString("\n") {
+                                "[${formatTime(it.timestamp)}][${it.type}] ${it.message}"
+                            }
+                            clipboard.setPrimaryClip(ClipData.newPlainText("BOSS_AUTO_LOGS", exportText))
+                            Toast.makeText(context, "已复制全部日志到剪贴板", Toast.LENGTH_SHORT).show()
+                        }
+                    )
+                    MiuixLinkButton(
+                        text = "清空",
+                        onClick = {
+                            scope.launch {
+                                dao.clearLogs()
+                                Toast.makeText(context, "日志已清空", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf("ALL" to "全部", "SUCCESS" to "成功", "SKIP" to "跳过", "WARN" to "警告", "INFO" to "信息").forEach { (key, label) ->
+                    MiuixChip(
+                        label = label,
+                        selected = selectedLogFilter == key,
+                        onClick = { selectedLogFilter = key }
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+
+            val filteredLogs = remember(logs, selectedLogFilter) {
+                if (selectedLogFilter == "ALL") logs else logs.filter { it.type == selectedLogFilter }
+            }
+
+            MiuixCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                insideMargin = PaddingValues(0.dp)
+            ) {
+                if (filteredLogs.isEmpty()) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(
-                            text = "[${formatTime(log.timestamp)}] [${log.type}] ${log.message}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = tagColor,
-                            modifier = Modifier.padding(vertical = 3.dp)
+                            text = "暂无投递日志，开启开关并打开 BOSS直聘 职位列表页即可自动运行",
+                            fontSize = 13.sp,
+                            lineHeight = 19.sp,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(24.dp)
                         )
-                        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.surfaceVariant)
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        items(filteredLogs) { log ->
+                            val tagColor = when (log.type) {
+                                "SUCCESS" -> MiuixSuccess
+                                "WARN", "ERROR" -> MiuixError
+                                "SKIP" -> MiuixTheme.colorScheme.primary
+                                else -> MiuixTheme.colorScheme.onSurfaceSecondary
+                            }
+                            Text(
+                                text = "[${formatTime(log.timestamp)}] [${log.type}] ${log.message}",
+                                fontSize = 12.5.sp,
+                                lineHeight = 18.sp,
+                                color = tagColor,
+                                modifier = Modifier.padding(vertical = 5.dp)
+                            )
+                            HorizontalDivider(
+                                thickness = 0.5.dp,
+                                color = MiuixTheme.colorScheme.dividerLine
+                            )
+                        }
                     }
                 }
             }
+            Spacer(Modifier.height(8.dp))
         }
     }
 }
@@ -423,23 +489,26 @@ private fun formatTime(ts: Long): String {
 
 @Composable
 fun StatCard(title: String, value: Int, modifier: Modifier = Modifier) {
-    Card(
+    MiuixCard(
         modifier = modifier,
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        cornerRadius = 16.dp,
+        insideMargin = PaddingValues(horizontal = 8.dp, vertical = 12.dp)
     ) {
         Column(
-            modifier = Modifier
-                .padding(12.dp)
-                .fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(title, style = MaterialTheme.typography.labelMedium)
-            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = title,
+                fontSize = 11.5.sp,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+            )
+            Spacer(Modifier.height(4.dp))
             Text(
                 text = value.toString(),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold,
+                color = MiuixTheme.colorScheme.onSurface
             )
         }
     }
@@ -459,53 +528,48 @@ private fun DeliveryAnalyticsCard(
             "约面 ${counts["interview"] ?: 0} · 拒绝 ${counts["rejected"] ?: 0} · 婉拒 ${counts["declined"] ?: 0}"
     }
 
-    ElevatedCard(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(28.dp),
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.75f)
-        )
+    MiuixCard(
+        modifier = Modifier.fillMaxWidth(),
+        onClick = onClick,
+        insideMargin = PaddingValues(16.dp)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "投递分析",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                )
-                Text(
-                    text = "点击查看详情",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-            Spacer(modifier = Modifier.height(4.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Text(
-                text = statusLine,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSecondaryContainer
+                text = "投递分析",
+                fontSize = 17.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MiuixTheme.colorScheme.onSurface
             )
-            Spacer(modifier = Modifier.height(12.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                MiniChartCard("近 7 天趋势", Modifier.weight(1f)) {
-                    MiniTrendChart(trend)
-                }
-                MiniChartCard("热门岗位 TOP5", Modifier.weight(1f)) {
-                    MiniTopList(topJobs, 5)
-                }
-                MiniChartCard("地区分布 TOP5", Modifier.weight(1f)) {
-                    MiniTopList(topRegions, 5)
-                }
+            Text(
+                text = "点击查看详情",
+                fontSize = 12.sp,
+                color = MiuixTheme.colorScheme.primary
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = statusLine,
+            fontSize = 11.5.sp,
+            lineHeight = 16.sp,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+        )
+        Spacer(Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            MiniChartCard("近 7 天趋势", Modifier.weight(1f)) {
+                MiniTrendChart(trend)
+            }
+            MiniChartCard("热门岗位 TOP5", Modifier.weight(1f)) {
+                MiniTopList(topJobs, 5)
+            }
+            MiniChartCard("地区分布 TOP5", Modifier.weight(1f)) {
+                MiniTopList(topRegions, 5)
             }
         }
     }
@@ -517,20 +581,20 @@ private fun MiniChartCard(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
-    Surface(
+    MiuixCard(
         modifier = modifier,
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.82f)
+        cornerRadius = 14.dp,
+        color = MiuixTheme.colorScheme.background,
+        insideMargin = PaddingValues(8.dp)
     ) {
-        Column(modifier = Modifier.padding(8.dp)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            content()
-        }
+        Text(
+            text = title,
+            fontSize = 10.5.sp,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            maxLines = 1
+        )
+        Spacer(Modifier.height(6.dp))
+        content()
     }
 }
 
@@ -555,19 +619,21 @@ private fun MiniTrendChart(days: List<Pair<String, Int>>) {
                     modifier = Modifier
                         .width(if (showDate) 6.dp else 3.dp)
                         .height((count.toFloat() / max * 40f).dp)
-                        .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(3.dp))
+                        .background(MiuixTheme.colorScheme.primary, RoundedCornerShape(3.dp))
                 )
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(Modifier.height(2.dp))
                 Text(
                     text = if (showDate) label else count.toString(),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    fontSize = 9.sp,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    maxLines = 1
                 )
                 if (showDate) {
                     Text(
                         text = count.toString(),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
+                        fontSize = 9.sp,
+                        color = MiuixTheme.colorScheme.primary,
+                        maxLines = 1
                     )
                 }
             }
@@ -583,32 +649,32 @@ private fun MiniTopList(items: List<Pair<String, Int>>, maxItems: Int) {
         if (show.isEmpty()) {
             Text(
                 text = "暂无数据",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                fontSize = 10.5.sp,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
             )
         } else {
             show.forEach { (label, count) ->
                 Text(
                     text = "${label.take(8)} · $count",
-                    style = MaterialTheme.typography.labelSmall,
+                    fontSize = 10.5.sp,
                     maxLines = 1,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MiuixTheme.colorScheme.onSurface
                 )
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(Modifier.height(2.dp))
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(4.dp)
-                        .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(2.dp))
+                        .background(MiuixTheme.colorScheme.secondaryContainer, RoundedCornerShape(2.dp))
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth(count.toFloat() / max)
                             .height(4.dp)
-                            .background(MaterialTheme.colorScheme.tertiary, RoundedCornerShape(2.dp))
+                            .background(MiuixTheme.colorScheme.primary, RoundedCornerShape(2.dp))
                     )
                 }
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(Modifier.height(4.dp))
             }
         }
     }
@@ -617,52 +683,54 @@ private fun MiniTopList(items: List<Pair<String, Int>>, maxItems: Int) {
 @Composable
 private fun AnalyticsDialog(
     records: List<DeliveryRecordEntity>,
-    onDismiss: () -> Unit
+    show: androidx.compose.runtime.MutableState<Boolean>
 ) {
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surface,
-            modifier = Modifier.fillMaxWidth()
+    SuperDialog(
+        show = show,
+        title = "投递数据分析",
+        summary = "共 ${records.size} 条投递记录",
+        onDismissRequest = { show.value = false }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 480.dp)
+                .verticalScroll(rememberScrollState())
         ) {
-            Column(
-                modifier = Modifier
-                    .padding(18.dp)
-                    .heightIn(max = 520.dp)
-                    .verticalScroll(rememberScrollState())
-            ) {
-                Text(
-                    text = "投递数据分析",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "共 ${records.size} 条投递记录",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                Text("近 14 天投递趋势", style = MaterialTheme.typography.titleSmall)
-                Spacer(modifier = Modifier.height(8.dp))
-                MiniTrendChart(remember(records) { trendData(records, 14) })
-                Spacer(modifier = Modifier.height(14.dp))
-                Text("岗位分布 TOP10", style = MaterialTheme.typography.titleSmall)
-                Spacer(modifier = Modifier.height(8.dp))
-                MiniTopList(remember(records) { topGroups(records, 10) { it.jobTitle } }, 10)
-                Spacer(modifier = Modifier.height(14.dp))
-                Text("地区分布 TOP10", style = MaterialTheme.typography.titleSmall)
-                Spacer(modifier = Modifier.height(8.dp))
-                MiniTopList(remember(records) { topGroups(records, 10) { it.region } }, 10)
-                Spacer(modifier = Modifier.height(12.dp))
-                TextButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.align(Alignment.End)
-                ) {
-                    Text("关闭")
-                }
-            }
+            Text(
+                text = "近 14 天投递趋势",
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MiuixTheme.colorScheme.onSurface
+            )
+            Spacer(Modifier.height(8.dp))
+            MiniTrendChart(remember(records) { trendData(records, 14) })
+            Spacer(Modifier.height(14.dp))
+            Text(
+                text = "岗位分布 TOP10",
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MiuixTheme.colorScheme.onSurface
+            )
+            Spacer(Modifier.height(8.dp))
+            MiniTopList(remember(records) { topGroups(records, 10) { it.jobTitle } }, 10)
+            Spacer(Modifier.height(14.dp))
+            Text(
+                text = "地区分布 TOP10",
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MiuixTheme.colorScheme.onSurface
+            )
+            Spacer(Modifier.height(8.dp))
+            MiniTopList(remember(records) { topGroups(records, 10) { it.region } }, 10)
         }
+        Spacer(Modifier.height(14.dp))
+        MiuixTonalButton(
+            text = "关闭",
+            onClick = { show.value = false },
+            modifier = Modifier.fillMaxWidth(),
+            compact = true
+        )
     }
 }
 

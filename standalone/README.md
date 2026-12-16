@@ -1,5 +1,8 @@
 # BOSS Auto Zygisk 独立版
 
+> [!CAUTION]
+> **非常重要：务必使用 HMS-OSS 或类似的隐藏模块对本模块进行隐藏，防止被 BOSS 直聘官方检测到。**
+
 这是 BOSS Auto 的 Zygisk 独立注入版本，不依赖 LSPosed。  
 它使用 **Zygisk + LSPlant + Dobby**，在 BOSS 直聘进程启动时加载 `classes.dex` 并安装 Hook。
 
@@ -44,7 +47,7 @@ Zygisk 版与 LSPosed 版共用同一套 Hook 逻辑，控制端功能完全一�
 - 拒绝与婉拒只记录不回复，HR 提到简历自动发附件简历并匹配多份简历
 - BOSS 官方经验 / 学历要求过滤、同公司本地去重
 - 投递趋势、岗位分布、地区分布可视化分析
-- Material 3 Expressive 控制端 UI
+- Miuix 控制端 UI
 - 自动检测 GitHub Release 新版本并在仪表盘 / 关于页提示
 
 ## 构建

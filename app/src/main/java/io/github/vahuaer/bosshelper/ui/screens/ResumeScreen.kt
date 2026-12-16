@@ -3,27 +3,57 @@ package io.github.vahuaer.bosshelper.ui.screens
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.vahuaer.bosshelper.BossApplication
 import io.github.vahuaer.bosshelper.ai.AiConfigStore
 import io.github.vahuaer.bosshelper.ai.AiService
 import io.github.vahuaer.bosshelper.data.ConfigRepository
 import io.github.vahuaer.bosshelper.data.entity.ResumeEntity
+import io.github.vahuaer.bosshelper.ui.components.MiuixAlertDialog
+import io.github.vahuaer.bosshelper.ui.components.MiuixCard
+import io.github.vahuaer.bosshelper.ui.components.MiuixError
+import io.github.vahuaer.bosshelper.ui.components.MiuixLinkButton
+import io.github.vahuaer.bosshelper.ui.components.MiuixPageHeader
+import io.github.vahuaer.bosshelper.ui.components.MiuixPrimaryButton
+import io.github.vahuaer.bosshelper.ui.components.MiuixSpinner
+import io.github.vahuaer.bosshelper.ui.components.MiuixTag
+import io.github.vahuaer.bosshelper.ui.components.MiuixTextField
+import io.github.vahuaer.bosshelper.ui.components.MiuixTonalButton
 import io.github.vahuaer.bosshelper.util.ResumeParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.extra.SuperDialog
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -37,8 +67,8 @@ fun ResumeScreen() {
     var busy by remember { mutableStateOf(false) }
     var statusMessage by remember { mutableStateOf("") }
     var generatedGreeting by remember { mutableStateOf("") }
-    var showGreetingDialog by remember { mutableStateOf(false) }
-    var showEditDialog by remember { mutableStateOf(false) }
+    val showGreetingDialog = remember { mutableStateOf(false) }
+    val showEditDialog = remember { mutableStateOf(false) }
     var editingResume by remember { mutableStateOf<ResumeEntity?>(null) }
     var editName by remember { mutableStateOf("") }
     var editKeywords by remember { mutableStateOf("") }
@@ -124,7 +154,7 @@ fun ResumeScreen() {
             }
             result.onSuccess {
                 generatedGreeting = it
-                showGreetingDialog = true
+                showGreetingDialog.value = true
                 statusMessage = "自我介绍已生成，可替换或追加到招呼语池"
             }.onFailure {
                 statusMessage = "生成失败：${it.message ?: "未知错误"}"
@@ -149,190 +179,208 @@ fun ResumeScreen() {
         ).show()
     }
 
-    if (showGreetingDialog) {
-        AlertDialog(
-            onDismissRequest = { showGreetingDialog = false },
-            title = { Text("AI 生成的自我介绍") },
-            text = {
-                Column(modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
-                    Text(generatedGreeting, style = MaterialTheme.typography.bodyMedium)
-                }
-            },
-            confirmButton = {
-                Row {
-                    TextButton(onClick = {
-                        applyGreeting(generatedGreeting, append = false)
-                        showGreetingDialog = false
-                    }) { Text("替换现有") }
-                    TextButton(onClick = {
-                        applyGreeting(generatedGreeting, append = true)
-                        showGreetingDialog = false
-                    }) { Text("追加到招呼语池") }
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showGreetingDialog = false }) { Text("取消") }
+    if (showGreetingDialog.value) {
+        SuperDialog(
+            show = showGreetingDialog,
+            title = "AI 生成的自我介绍",
+            onDismissRequest = { showGreetingDialog.value = false }
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 320.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                Text(
+                    text = generatedGreeting,
+                    fontSize = 14.sp,
+                    lineHeight = 21.sp,
+                    color = MiuixTheme.colorScheme.onSurface
+                )
             }
-        )
+            Spacer(Modifier.height(14.dp))
+            MiuixPrimaryButton(
+                text = "替换现有",
+                onClick = {
+                    applyGreeting(generatedGreeting, append = false)
+                    showGreetingDialog.value = false
+                },
+                modifier = Modifier.fillMaxWidth(),
+                compact = true
+            )
+            Spacer(Modifier.height(8.dp))
+            MiuixTonalButton(
+                text = "追加到招呼语池",
+                onClick = {
+                    applyGreeting(generatedGreeting, append = true)
+                    showGreetingDialog.value = false
+                },
+                modifier = Modifier.fillMaxWidth(),
+                compact = true
+            )
+            Spacer(Modifier.height(4.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center
+            ) {
+                MiuixLinkButton(
+                    text = "取消",
+                    color = MiuixTheme.colorScheme.onSurfaceSecondary,
+                    onClick = { showGreetingDialog.value = false }
+                )
+            }
+        }
     }
 
-    if (showEditDialog && editingResume != null) {
-        AlertDialog(
-            onDismissRequest = { showEditDialog = false },
-            title = { Text("编辑简历信息") },
-            text = {
-                Column {
-                    OutlinedTextField(
-                        value = editName,
-                        onValueChange = { editName = it },
-                        label = { Text("简历名称") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp)
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    OutlinedTextField(
-                        value = editKeywords,
-                        onValueChange = { editKeywords = it },
-                        label = { Text("目标岗位关键词") },
-                        placeholder = { Text("测试, 自动化, 测试开发") },
-                        supportingText = { Text("用逗号分隔；HR 提到简历时会自动匹配最合适的一份") },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp)
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    val resume = editingResume
-                    if (resume != null) {
-                        scope.launch {
-                            withContext(Dispatchers.IO) {
-                                dao.insertResume(
-                                    resume.copy(
-                                        name = editName.trim().ifBlank { resume.name },
-                                        targetJobKeywords = editKeywords.trim(),
-                                        updatedAt = System.currentTimeMillis()
-                                    )
+    if (showEditDialog.value && editingResume != null) {
+        MiuixAlertDialog(
+            show = showEditDialog,
+            title = "编辑简历信息",
+            onDismissRequest = { showEditDialog.value = false },
+            confirmText = "保存",
+            onConfirm = {
+                val resume = editingResume
+                if (resume != null) {
+                    scope.launch {
+                        withContext(Dispatchers.IO) {
+                            dao.insertResume(
+                                resume.copy(
+                                    name = editName.trim().ifBlank { resume.name },
+                                    targetJobKeywords = editKeywords.trim(),
+                                    updatedAt = System.currentTimeMillis()
                                 )
-                            }
-                            statusMessage = "简历信息已更新"
+                            )
                         }
+                        statusMessage = "简历信息已更新"
                     }
-                    showEditDialog = false
-                }) { Text("保存") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showEditDialog = false }) { Text("取消") }
+                }
+                showEditDialog.value = false
             }
-        )
+        ) {
+            MiuixTextField(
+                value = editName,
+                onValueChange = { editName = it },
+                label = "简历名称",
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+            Spacer(Modifier.height(10.dp))
+            MiuixTextField(
+                value = editKeywords,
+                onValueChange = { editKeywords = it },
+                label = "目标岗位关键词",
+                hint = "用逗号分隔；HR 提到简历时会自动匹配最合适的一份",
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+        }
     }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 18.dp)
     ) {
-        Text(
-            text = "我的简历",
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = "支持 PDF / DOCX / TXT · AI 分析后用于首次沟通、自动回复与附件简历匹配",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+        MiuixPageHeader(
+            title = "我的简历",
+            subtitle = "支持 PDF / DOCX / TXT · AI 分析后用于首次沟通、自动回复与附件简历匹配"
         )
 
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Button(
-            onClick = {
-                picker.launch(
-                    arrayOf(
-                        "application/pdf",
-                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                        "application/msword",
-                        "text/plain"
-                    )
-                )
-            },
-            enabled = !busy,
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp),
-            shape = RoundedCornerShape(24.dp)
+                .padding(horizontal = 16.dp)
         ) {
-            Text("上传简历（PDF / DOCX / TXT）", style = MaterialTheme.typography.titleSmall)
-        }
-
-        if (busy) {
-            Spacer(modifier = Modifier.height(10.dp))
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-        }
-        if (statusMessage.isNotBlank()) {
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = statusMessage,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.primary
+            MiuixPrimaryButton(
+                text = "上传简历（PDF / DOCX / TXT）",
+                onClick = {
+                    picker.launch(
+                        arrayOf(
+                            "application/pdf",
+                            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                            "application/msword",
+                            "text/plain"
+                        )
+                    )
+                },
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth()
             )
-        }
 
-        Spacer(modifier = Modifier.height(16.dp))
-
-        if (resumes.isEmpty()) {
-            ElevatedCard(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(28.dp)
-            ) {
-                Column(modifier = Modifier.padding(20.dp)) {
-                    Text("还没有上传简历", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Spacer(modifier = Modifier.height(6.dp))
+            if (statusMessage.isNotBlank()) {
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (busy) {
+                        MiuixSpinner()
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    val isError = statusMessage.contains("失败") || statusMessage.contains("未配置")
                     Text(
-                        text = "上传后可以先让 AI 分析核心技能、工作经验和教育背景，再一键生成个性化自我介绍。" +
-                            "多份简历可以用「目标岗位关键词」区分，例如：测试 / 开发 / 产品。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = statusMessage,
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp,
+                        color = if (isError) MiuixError else MiuixTheme.colorScheme.primary
                     )
                 }
             }
-        } else {
-            resumes.forEach { resume ->
-                ResumeCard(
-                    resume = resume,
-                    busy = busy,
-                    onAnalyze = { analyzeResume(resume) },
-                    onGenerateGreeting = { generateGreeting(resume) },
-                    onSetDefault = {
-                        scope.launch {
-                            withContext(Dispatchers.IO) {
-                                dao.clearDefaultResumeSync()
-                                dao.markDefaultResumeSync(resume.id)
-                            }
-                            statusMessage = "已设为默认简历：${resume.name}"
-                        }
-                    },
-                    onEdit = {
-                        editingResume = resume
-                        editName = resume.name
-                        editKeywords = resume.targetJobKeywords
-                        showEditDialog = true
-                    },
-                    onDelete = {
-                        scope.launch {
-                            withContext(Dispatchers.IO) { dao.deleteResume(resume.id) }
-                            statusMessage = "已删除简历：${resume.name}"
-                        }
-                    }
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-            }
-        }
 
-        Spacer(modifier = Modifier.height(20.dp))
+            Spacer(Modifier.height(14.dp))
+
+            if (resumes.isEmpty()) {
+                MiuixCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    insideMargin = PaddingValues(20.dp)
+                ) {
+                    Text(
+                        text = "还没有上传简历",
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MiuixTheme.colorScheme.onSurface
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = "上传后可以先让 AI 分析核心技能、工作经验和教育背景，再一键生成个性化自我介绍。" +
+                            "多份简历可以用「目标岗位关键词」区分，例如：测试 / 开发 / 产品。",
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    )
+                }
+            } else {
+                resumes.forEach { resume ->
+                    ResumeCard(
+                        resume = resume,
+                        busy = busy,
+                        onAnalyze = { analyzeResume(resume) },
+                        onGenerateGreeting = { generateGreeting(resume) },
+                        onSetDefault = {
+                            scope.launch {
+                                withContext(Dispatchers.IO) {
+                                    dao.clearDefaultResumeSync()
+                                    dao.markDefaultResumeSync(resume.id)
+                                }
+                                statusMessage = "已设为默认简历：${resume.name}"
+                            }
+                        },
+                        onEdit = {
+                            editingResume = resume
+                            editName = resume.name
+                            editKeywords = resume.targetJobKeywords
+                            showEditDialog.value = true
+                        },
+                        onDelete = {
+                            scope.launch {
+                                withContext(Dispatchers.IO) { dao.deleteResume(resume.id) }
+                                statusMessage = "已删除简历：${resume.name}"
+                            }
+                        }
+                    )
+                    Spacer(Modifier.height(12.dp))
+                }
+            }
+
+            Spacer(Modifier.height(20.dp))
+        }
     }
 }
 
@@ -347,90 +395,95 @@ private fun ResumeCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
-    ElevatedCard(
+    MiuixCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f)
-        )
+        insideMargin = PaddingValues(16.dp)
     ) {
-        Column(modifier = Modifier.padding(18.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = resume.name,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
-                        if (resume.isDefault) {
-                            Spacer(modifier = Modifier.width(8.dp))
-                            SuggestionChip(onClick = {}, label = { Text("默认") })
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(2.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "${resume.fileType.uppercase()} · ${resume.rawText.length} 字" +
-                            if (resume.targetJobKeywords.isNotBlank()) " · 目标：${resume.targetJobKeywords}" else "",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = resume.name,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MiuixTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
+                    if (resume.isDefault) {
+                        Spacer(Modifier.width(8.dp))
+                        MiuixTag(text = "默认")
+                    }
                 }
-            }
-
-            if (resume.summary.isNotBlank()) {
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "AI 总结：${resume.summary}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary
+                    text = "${resume.fileType.uppercase()} · ${resume.rawText.length} 字" +
+                        if (resume.targetJobKeywords.isNotBlank()) " · 目标：${resume.targetJobKeywords}" else "",
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                 )
             }
-            if (resume.coreSkills.isNotBlank()) {
-                Spacer(modifier = Modifier.height(8.dp))
-                ResumeInfoBlock("核心技能", resume.coreSkills)
-            }
-            if (resume.workExperience.isNotBlank()) {
-                Spacer(modifier = Modifier.height(8.dp))
-                ResumeInfoBlock("工作经验", resume.workExperience)
-            }
-            if (resume.education.isNotBlank()) {
-                Spacer(modifier = Modifier.height(8.dp))
-                ResumeInfoBlock("教育背景", resume.education)
-            }
-            if (resume.coreSkills.isBlank() && resume.workExperience.isBlank() && resume.education.isBlank()) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "尚未进行 AI 分析，点击「AI 分析」提取核心技能、工作经验和教育背景。",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+        }
 
-            Spacer(modifier = Modifier.height(12.dp))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                FilledTonalButton(onClick = onAnalyze, enabled = !busy) {
-                    Text("AI 分析")
-                }
-                OutlinedButton(onClick = onGenerateGreeting, enabled = !busy) {
-                    Text("生成自我介绍")
-                }
-                if (!resume.isDefault) {
-                    TextButton(onClick = onSetDefault) { Text("设为默认") }
-                }
-                TextButton(onClick = onEdit) { Text("编辑") }
-                TextButton(onClick = onDelete) { Text("删除", color = MaterialTheme.colorScheme.error) }
+        if (resume.summary.isNotBlank()) {
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = "AI 总结：${resume.summary}",
+                fontSize = 13.sp,
+                lineHeight = 19.sp,
+                color = MiuixTheme.colorScheme.primary
+            )
+        }
+        if (resume.coreSkills.isNotBlank()) {
+            Spacer(Modifier.height(10.dp))
+            ResumeInfoBlock("核心技能", resume.coreSkills)
+        }
+        if (resume.workExperience.isNotBlank()) {
+            Spacer(Modifier.height(8.dp))
+            ResumeInfoBlock("工作经验", resume.workExperience)
+        }
+        if (resume.education.isNotBlank()) {
+            Spacer(Modifier.height(8.dp))
+            ResumeInfoBlock("教育背景", resume.education)
+        }
+        if (resume.coreSkills.isBlank() && resume.workExperience.isBlank() && resume.education.isBlank()) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "尚未进行 AI 分析，点击「AI 分析」提取核心技能、工作经验和教育背景。",
+                fontSize = 12.sp,
+                lineHeight = 17.sp,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+            )
+        }
+
+        Spacer(Modifier.height(12.dp))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            MiuixTonalButton(
+                text = "AI 分析",
+                onClick = onAnalyze,
+                enabled = !busy,
+                compact = true
+            )
+            MiuixTonalButton(
+                text = "生成自我介绍",
+                onClick = onGenerateGreeting,
+                enabled = !busy,
+                compact = true
+            )
+            if (!resume.isDefault) {
+                MiuixLinkButton(text = "设为默认", onClick = onSetDefault)
             }
+            MiuixLinkButton(text = "编辑", onClick = onEdit)
+            MiuixLinkButton(text = "删除", onClick = onDelete, color = MiuixError)
         }
     }
 }
@@ -440,14 +493,16 @@ private fun ResumeInfoBlock(title: String, content: String) {
     Column {
         Text(
             text = title,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.Medium,
+            color = MiuixTheme.colorScheme.primary
         )
-        Spacer(modifier = Modifier.height(2.dp))
+        Spacer(Modifier.height(2.dp))
         Text(
             text = content.lines().filter { it.isNotBlank() }.joinToString(" · "),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurface
+            fontSize = 13.sp,
+            lineHeight = 19.sp,
+            color = MiuixTheme.colorScheme.onSurfaceSecondary
         )
     }
 }

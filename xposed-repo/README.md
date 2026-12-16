@@ -1,6 +1,9 @@
 # BOSS Auto
 
-BOSS 直聘全自动投递与 AI 求职助手，支持 LSPosed / Zygisk 双模式，控制端采用 Material 3 Expressive 设计。
+> [!CAUTION]
+> **非常重要：务必使用 HMS-OSS 或类似的隐藏模块对本模块进行隐藏，防止被 BOSS 直聘官方检测到。**
+
+BOSS 直聘全自动投递与 AI 求职助手，支持 LSPosed / Zygisk 双模式，控制端采用 Miuix（HyperOS 风格）设计。
 
 - 作者：**by.酷安：苏格拉没有底寻雾启示**
 - 源码：https://github.com/VAHua/BossAuto
@@ -26,7 +29,7 @@ BOSS 直聘全自动投递与 AI 求职助手，支持 LSPosed / Zygisk 双模�
 - **拒绝识别**：本地规则 + AI 双重识别，拒绝/婉拒只记录不回复
 - **自动发简历**：HR 提到“简历/附件”时自动同意请求或发送附件简历，并按岗位匹配多份简历
 - **投递数据分析**：近 7/14 天趋势、岗位分布 TOP5/TOP10、地区分布 TOP5/TOP10、状态统计
-- **Material 3 Expressive UI**：大圆角卡片、Expressive 字体层级、青绿与暖橙配色、五页底部导航
+- **Miuix UI**：HyperOS 风格页头与圆角卡片、SuperSwitch / SuperArrow 设置项、胶囊 Chip、Miuix 底部导航、跟随系统深色模式
 - **自动检测更新**：启动时检查 GitHub Release，发现新版本在仪表盘与关于页提示并可打开下载链接
 
 ## 安装
@@ -65,6 +68,7 @@ BOSS 直聘全自动投递与 AI 求职助手，支持 LSPosed / Zygisk 双模�
 - Xposed Framework / XposedBridge API（rovo89 及社区，Apache-2.0）
 - LSPosed / LSPlant（LSPosed Developers，GPL-3.0 / LGPL-3.0）
 - Dobby（LSPosed / jmpews，Apache-2.0）
+- Miuix（YuKongA 及贡献者，Apache-2.0，HyperOS 风格 Compose UI）
 - AndroidX / Jetpack Compose / Material Components（Google，Apache-2.0）
 - Apache PDFBox Android（Tom Roush，Apache-2.0）
 - Room、Kotlin、Kotlin Coroutines（Google / JetBrains，Apache-2.0）

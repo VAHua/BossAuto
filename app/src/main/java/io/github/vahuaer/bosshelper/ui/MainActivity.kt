@@ -11,21 +11,26 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.List
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.Dashboard
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import androidx.core.app.ActivityCompat
-import androidx.core.content.ContextCompat
 import io.github.vahuaer.bosshelper.BossApplication
 import io.github.vahuaer.bosshelper.data.ConfigRepository
 import io.github.vahuaer.bosshelper.service.KeepAliveService
@@ -39,6 +44,9 @@ import io.github.vahuaer.bosshelper.update.UpdateChecker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.basic.NavigationBar
+import top.yukonga.miuix.kmp.basic.NavigationItem
+import top.yukonga.miuix.kmp.basic.Scaffold
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -67,6 +75,17 @@ class MainActivity : ComponentActivity() {
                 val navController = rememberNavController()
                 val navBackStackEntry by navController.currentBackStackEntryAsState()
                 val currentRoute = navBackStackEntry?.destination?.route ?: "dashboard"
+                val routes = remember { listOf("dashboard", "config", "resume", "blacklist", "about") }
+                val selectedTab = routes.indexOf(currentRoute).coerceAtLeast(0)
+                val navItems = remember {
+                    listOf(
+                        NavigationItem("仪表盘", Icons.Rounded.Dashboard),
+                        NavigationItem("配置", Icons.Rounded.Tune),
+                        NavigationItem("简历", Icons.Rounded.Description),
+                        NavigationItem("黑名单", Icons.Rounded.Block),
+                        NavigationItem("关于", Icons.Rounded.Info)
+                    )
+                }
 
                 val stats by dao.getStats().collectAsState(initial = null)
                 val logs by dao.getLogs().collectAsState(initial = emptyList())
@@ -108,59 +127,14 @@ class MainActivity : ComponentActivity() {
                 Scaffold(
                     bottomBar = {
                         NavigationBar(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
-                        ) {
-                            NavigationBarItem(
-                                icon = { Icon(Icons.Default.Home, contentDescription = "仪表盘") },
-                                label = { Text("仪表盘") },
-                                selected = currentRoute == "dashboard",
-                                onClick = {
-                                    navController.navigate("dashboard") {
-                                        launchSingleTop = true
-                                    }
+                            items = navItems,
+                            selected = selectedTab,
+                            onClick = { index ->
+                                navController.navigate(routes[index]) {
+                                    launchSingleTop = true
                                 }
-                            )
-                            NavigationBarItem(
-                                icon = { Icon(Icons.Default.Settings, contentDescription = "过滤配置") },
-                                label = { Text("配置") },
-                                selected = currentRoute == "config",
-                                onClick = {
-                                    navController.navigate("config") {
-                                        launchSingleTop = true
-                                    }
-                                }
-                            )
-                            NavigationBarItem(
-                                icon = { Icon(Icons.Default.Person, contentDescription = "简历") },
-                                label = { Text("简历") },
-                                selected = currentRoute == "resume",
-                                onClick = {
-                                    navController.navigate("resume") {
-                                        launchSingleTop = true
-                                    }
-                                }
-                            )
-                            NavigationBarItem(
-                                icon = { Icon(Icons.Default.List, contentDescription = "黑名单与去重") },
-                                label = { Text("黑名单") },
-                                selected = currentRoute == "blacklist",
-                                onClick = {
-                                    navController.navigate("blacklist") {
-                                        launchSingleTop = true
-                                    }
-                                }
-                            )
-                            NavigationBarItem(
-                                icon = { Icon(Icons.Default.Info, contentDescription = "关于") },
-                                label = { Text("关于") },
-                                selected = currentRoute == "about",
-                                onClick = {
-                                    navController.navigate("about") {
-                                        launchSingleTop = true
-                                    }
-                                }
-                            )
-                        }
+                            }
+                        )
                     }
                 ) { innerPadding ->
                     NavHost(
