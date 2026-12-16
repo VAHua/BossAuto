@@ -152,8 +152,13 @@ object BossHookEngine {
         "升级VIP继续沟通"
     )
 
-    fun initHook(classLoader: ClassLoader, packageName: String) {
-        XposedBridge.log("BOSS Auto: Initializing Hook Engine for $packageName")
+    fun initHook(
+        classLoader: ClassLoader,
+        packageName: String,
+        hookMode: String = HookRuntime.MODE_LSPOSED
+    ) {
+        HookRuntime.mode = hookMode
+        XposedBridge.log("BOSS Auto: Initializing Hook Engine for $packageName (mode=$hookMode)")
 
         try {
             // 统一 Hook Activity.onResume，精准跟踪当前栈顶 Activity

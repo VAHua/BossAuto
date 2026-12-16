@@ -8,6 +8,7 @@ import android.os.Looper
 import de.robv.android.xposed.XposedBridge
 import io.github.vahuaer.bosshelper.data.ConfigRepository
 import io.github.vahuaer.bosshelper.ipc.IpcContract
+import io.github.vahuaer.bosshelper.xposed.HookRuntime
 import org.json.JSONArray
 import java.util.concurrent.Executors
 
@@ -184,6 +185,7 @@ object IpcClient {
                 val extras = Bundle().apply {
                     putBoolean("loaded", loaded)
                     putLong("sent_at", sentAt)
+                    putString("hook_mode", HookRuntime.mode)
                 }
                 context.contentResolver.call(
                     PROVIDER_URI,

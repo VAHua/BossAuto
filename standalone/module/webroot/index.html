@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>BOSS Auto · KSU WebUI</title>
+<style>
+  :root {
+    --bg: #000000;
+    --card: #1c1c1e;
+    --card-2: #2c2c2e;
+    --text: #f5f5f7;
+    --muted: #98989f;
+    --accent: #3482ff;
+    --accent-2: #5b9bff;
+    --success: #32d74b;
+    --danger: #ff453a;
+    --border: rgba(255, 255, 255, 0.08);
+    --nav: rgba(18, 18, 20, 0.96);
+    --switch-off: #3a3a3c;
+    --hero-1: #3d5c92;
+    --hero-2: #2d4773;
+    --hero-text: #ffffff;
+    --hero-sub: rgba(255, 255, 255, 0.78);
+    --icon-bg: rgba(255, 255, 255, 0.14);
+    --shadow: none;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f7f7f7;
+      --card: #ffffff;
+      --card-2: #f0f0f0;
+      --text: #111114;
+      --muted: #707078;
+      --accent: #3482ff;
+      --accent-2: #3482ff;
+      --success: #1d9a3c;
+      --danger: #e53935;
+      --border: rgba(0, 0, 0, 0.06);
+      --nav: rgba(249, 249, 249, 0.96);
+      --switch-off: #d9d9de;
+      --hero-1: #4b7bd6;
+      --hero-2: #3465c4;
+      --hero-text: #ffffff;
+      --hero-sub: rgba(255, 255, 255, 0.86);
+      --icon-bg: rgba(255, 255, 255, 0.18);
+      --shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); }
+  body {
+    min-height: 100vh;
+    font-family: -apple-system, BlinkMacSystemFont, "MiSans", "HarmonyOS Sans SC", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    padding: max(20px, env(safe-area-inset-top)) 16px calc(96px + env(safe-area-inset-bottom));
+    max-width: 620px;
+    margin: 0 auto;
+    transition: background 0.2s ease, color 0.2s ease;
+  }
+  .page { display: none; animation: fade 0.18s ease; }
+  .page.active { display: block; }
+  @keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  .topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+  .topbar h1 { font-size: 30px; line-height: 1.15; font-weight: 700; margin: 0; letter-spacing: -0.3px; }
+  .version-pill {
+    background: var(--card); color: var(--muted); border: 1px solid var(--border);
+    border-radius: 999px; padding: 7px 12px; font-size: 12px; font-weight: 600;
+    max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .hero {
+    position: relative; overflow: hidden;
+    background: linear-gradient(135deg, var(--hero-1), var(--hero-2));
+    color: var(--hero-text); border-radius: 28px; padding: 18px;
+    display: flex; align-items: center; gap: 14px; margin-bottom: 12px;
+    box-shadow: var(--shadow);
+  }
+  .hero::after {
+    content: ""; position: absolute; width: 150px; height: 150px; right: -46px; top: -66px;
+    border-radius: 50%; background: rgba(255, 255, 255, 0.08);
+  }
+  .hero-icon {
+    width: 54px; height: 54px; flex: 0 0 54px; border-radius: 18px;
+    background: rgba(0, 0, 0, 0.22); display: flex; align-items: center; justify-content: center;
+  }
+  .hero-icon svg { width: 28px; height: 28px; }
+  .hero-main { flex: 1; min-width: 0; position: relative; z-index: 1; }
+  .hero-title { font-size: 21px; font-weight: 700; margin: 0 0 4px; letter-spacing: 0.1px; }
+  .hero-sub { font-size: 12.5px; line-height: 1.5; color: var(--hero-sub); margin: 0; }
+  .hero-time { font-size: 11.5px; color: var(--hero-sub); margin-top: 7px; opacity: 0.88; }
+  .hero.off { background: linear-gradient(135deg, #4a4a52, #323238); }
+  .refresh-btn {
+    width: 42px; height: 42px; flex: 0 0 42px; border-radius: 50%; border: none;
+    background: rgba(0, 0, 0, 0.24); color: #fff; display: flex; align-items: center;
+    justify-content: center; cursor: pointer; position: relative; z-index: 1;
+    transition: transform 0.2s ease, background 0.2s ease;
+  }
+  .refresh-btn:active { transform: scale(0.92); background: rgba(0, 0, 0, 0.36); }
+  .refresh-btn.spin svg { animation: spin 0.7s linear; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .refresh-btn svg { width: 22px; height: 22px; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 22px; }
+  .stat-card { background: var(--card); border-radius: 22px; padding: 16px 16px 14px; border: 1px solid var(--border); }
+  .stat-num { font-size: 27px; line-height: 1.1; font-weight: 700; margin-bottom: 5px; }
+  .stat-label { font-size: 12.5px; color: var(--muted); }
+  .section-title { font-size: 14px; color: var(--muted); font-weight: 500; margin: 0 4px 9px; }
+  .card { background: var(--card); border-radius: 22px; padding: 16px; margin-bottom: 12px; border: 1px solid var(--border); box-shadow: var(--shadow); }
+  .row { display: flex; align-items: center; gap: 12px; }
+  .row + .row { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+  .row-icon {
+    width: 40px; height: 40px; flex: 0 0 40px; border-radius: 13px;
+    background: var(--card-2); color: var(--accent); display: flex; align-items: center; justify-content: center;
+  }
+  .row-icon svg { width: 21px; height: 21px; }
+  .row-main { flex: 1; min-width: 0; }
+  .row-title { font-size: 15px; font-weight: 600; margin: 0 0 3px; }
+  .row-sub { font-size: 12px; line-height: 1.45; color: var(--muted); margin: 0; word-break: break-word; }
+  .row-chevron { color: var(--muted); opacity: 0.8; flex: 0 0 auto; }
+  .action { cursor: pointer; transition: opacity 0.15s ease; }
+  .action:active { opacity: 0.6; }
+  .switch-block { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 15px 16px; }
+  .switch-block + .switch-block { border-top: 1px solid var(--border); }
+  .switch-title { font-size: 15px; font-weight: 600; margin-bottom: 3px; }
+  .switch-sub { font-size: 12px; line-height: 1.45; color: var(--muted); }
+  .switch {
+    position: relative; width: 54px; height: 32px; flex: 0 0 54px; border-radius: 999px;
+    border: none; background: var(--switch-off); cursor: pointer; padding: 0;
+    transition: background 0.2s ease, opacity 0.2s ease;
+  }
+  .switch::after {
+    content: ""; position: absolute; width: 26px; height: 26px; border-radius: 50%;
+    top: 3px; left: 3px; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+    transition: transform 0.22s cubic-bezier(0.3, 1.3, 0.4, 1);
+  }
+  .switch[aria-checked="true"] { background: var(--accent); }
+  .switch[aria-checked="true"]::after { transform: translateX(22px); }
+  .switch:disabled { opacity: 0.55; }
+  .list-card { background: var(--card); border-radius: 22px; overflow: hidden; margin-bottom: 12px; border: 1px solid var(--border); box-shadow: var(--shadow); }
+  .list-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 16px; }
+  .list-row + .list-row { border-top: 1px solid var(--border); }
+  .list-label { color: var(--muted); font-size: 13px; flex: 0 0 auto; }
+  .list-value { font-size: 13px; text-align: right; line-height: 1.45; word-break: break-all; }
+  .target-head { display: flex; align-items: center; justify-content: space-between; margin: 0 4px 12px; gap: 10px; }
+  .target-head .count { color: var(--muted); font-size: 12.5px; margin-left: auto; margin-right: 2px; white-space: nowrap; }
+  .pill-btn {
+    border: none; background: var(--card); color: var(--text); border-radius: 999px;
+    padding: 10px 15px; font-size: 13px; font-weight: 600; cursor: pointer; border: 1px solid var(--border);
+  }
+  .pill-btn:active { opacity: 0.65; }
+  .target-card { display: flex; align-items: center; gap: 13px; }
+  .app-icon {
+    width: 50px; height: 50px; flex: 0 0 50px; border-radius: 15px; color: #fff;
+    display: flex; align-items: center; justify-content: center; font-size: 19px; font-weight: 700;
+    background: linear-gradient(135deg, #39c36b, #1a9f4a);
+  }
+  .target-name { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
+  .target-pkg { font-size: 12.5px; color: var(--muted); line-height: 1.4; word-break: break-all; }
+  .status-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 5px; background: var(--success); vertical-align: 1px; }
+  .status-dot.off { background: var(--danger); }
+  .about-desc { font-size: 12.5px; line-height: 1.65; color: var(--muted); padding: 2px 4px 0; }
+  .nav {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+    background: var(--nav); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    border-top: 1px solid var(--border);
+    display: flex; justify-content: center; gap: 4px;
+    padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
+  }
+  .nav-inner { width: 100%; max-width: 620px; display: grid; grid-template-columns: repeat(3, 1fr); }
+  .nav-btn {
+    border: none; background: transparent; color: var(--muted); cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    padding: 6px 4px 4px; font-family: inherit; font-size: 11.5px; font-weight: 500;
+  }
+  .nav-icon {
+    width: 48px; height: 28px; border-radius: 999px; display: flex; align-items: center; justify-content: center;
+    transition: background 0.18s ease, color 0.18s ease;
+  }
+  .nav-icon svg { width: 21px; height: 21px; }
+  .nav-btn.active { color: var(--accent); }
+  .nav-btn.active .nav-icon { background: rgba(52, 130, 255, 0.18); }
+  .toast {
+    position: fixed; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(10px);
+    background: rgba(44, 44, 46, 0.96); color: #fff; padding: 10px 16px; border-radius: 999px;
+    font-size: 13px; max-width: calc(100vw - 40px); text-align: center; opacity: 0; pointer-events: none;
+    transition: opacity 0.2s ease, transform 0.2s ease; z-index: 20; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .muted { color: var(--muted); }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+  <!-- ================= 首页 ================= -->
+  <section class="page active" id="page-home">
+    <div class="topbar">
+      <h1>主页</h1>
+      <div class="version-pill" id="versionTop">Zygisk</div>
+    </div>
+
+    <div class="hero" id="heroCard">
+      <div class="hero-icon" id="heroIcon"></div>
+      <div class="hero-main">
+        <div class="hero-title" id="heroTitle">正在检测状态…</div>
+        <div class="hero-sub" id="heroSub">正在读取模块配置</div>
+        <div class="hero-time" id="heroTime">更新于 --:--:--</div>
+      </div>
+      <button class="refresh-btn" id="refreshBtn" aria-label="刷新状态" onclick="refreshState(true)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 11a8.1 8.1 0 0 0-15.5-2M4 4v5h5"/>
+          <path d="M4 13a8.1 8.1 0 0 0 15.5 2M20 20v-5h-5"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="stats">
+      <div class="stat-card">
+        <div class="stat-num" id="statEnabled">0</div>
+        <div class="stat-label">已启用目标</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" id="statInstalled">0</div>
+        <div class="stat-label">已发现目标</div>
+      </div>
+    </div>
+
+    <div class="section-title">快捷操作</div>
+    <div class="card" style="padding: 4px 16px;">
+      <div class="row action" style="padding: 12px 0;" onclick="restartTarget()">
+        <div class="row-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+            <polyline points="21 3 21 9 15 9"/>
+          </svg>
+        </div>
+        <div class="row-main">
+          <div class="row-title">重启目标应用</div>
+          <div class="row-sub">强制停止并重新打开 BOSS直聘，使 Hook 开关在下次启动时生效</div>
+        </div>
+        <div class="row-chevron">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+        </div>
+      </div>
+      <div class="row action" style="padding: 12px 0;" onclick="refreshState(true)">
+        <div class="row-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 11a8.1 8.1 0 0 0-15.5-2M4 4v5h5"/>
+            <path d="M4 13a8.1 8.1 0 0 0 15.5 2M20 20v-5h-5"/>
+          </svg>
+        </div>
+        <div class="row-main">
+          <div class="row-title">重新扫描状态</div>
+          <div class="row-sub">重新读取 Hook 开关、模块版本与目标应用安装状态</div>
+        </div>
+        <div class="row-chevron">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-title">Hook 开关</div>
+    <div class="card" style="padding: 0;">
+      <div class="switch-block">
+        <div>
+          <div class="switch-title">启用 Hook 注入</div>
+          <div class="switch-sub" id="homeSwitchSub">关闭后目标应用重启时不会加载模块，需要重启目标应用生效</div>
+        </div>
+        <button class="switch" id="homeSwitch" role="switch" aria-checked="false" aria-label="启用 Hook 注入" onclick="toggleHook()"></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 目标 ================= -->
+  <section class="page" id="page-target">
+    <div class="topbar">
+      <h1>目标</h1>
+      <div class="version-pill" id="versionTarget">Zygisk</div>
+    </div>
+
+    <div class="target-head">
+      <span class="section-title" style="margin: 0;">注入目标</span>
+      <span class="count" id="targetCount">0 / 1 已启用</span>
+      <button class="pill-btn" onclick="refreshState(true)">重新扫描</button>
+    </div>
+
+    <div class="card">
+      <div class="target-card">
+        <div class="app-icon">B</div>
+        <div class="row-main">
+          <div class="target-name">BOSS直聘</div>
+          <div class="target-pkg">com.hpbr.bosszhipin（用户 0）</div>
+          <div class="target-pkg" id="targetInstalled" style="margin-top: 4px;"><span class="status-dot"></span>检测中…</div>
+        </div>
+        <button class="switch" id="targetSwitch" role="switch" aria-checked="false" aria-label="启用该目标" onclick="toggleHook()"></button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <div class="row-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          </svg>
+        </div>
+        <div class="row-main">
+          <div class="row-title" id="targetStatusTitle">Hook 已开启</div>
+          <div class="row-sub" id="targetStatusSub">目标进程启动时由 Zygisk 加载 DEX 并安装 Hook</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 关于 ================= -->
+  <section class="page" id="page-about">
+    <div class="topbar">
+      <h1>关于</h1>
+      <div class="version-pill" id="versionAbout">Zygisk</div>
+    </div>
+
+    <div class="section-title">模块信息</div>
+    <div class="list-card">
+      <div class="list-row"><span class="list-label">模块 ID</span><span class="list-value">boss_auto_zygisk</span></div>
+      <div class="list-row"><span class="list-label">模块版本</span><span class="list-value" id="aboutVersion">-</span></div>
+      <div class="list-row"><span class="list-label">注入模式</span><span class="list-value">Zygisk 独立版</span></div>
+      <div class="list-row"><span class="list-label">架构 ABI</span><span class="list-value" id="aboutAbi">-</span></div>
+      <div class="list-row"><span class="list-label">目标应用</span><span class="list-value">BOSS直聘<br>com.hpbr.bosszhipin</span></div>
+      <div class="list-row"><span class="list-label">开关配置</span><span class="list-value">/data/adb/modules/boss_auto_zygisk/hook_enabled</span></div>
+    </div>
+
+    <div class="section-title">设备信息</div>
+    <div class="list-card">
+      <div class="list-row"><span class="list-label">设备型号</span><span class="list-value" id="aboutModel">-</span></div>
+      <div class="list-row"><span class="list-label">Android 版本</span><span class="list-value" id="aboutAndroid">-</span></div>
+      <div class="list-row"><span class="list-label">内核版本</span><span class="list-value" id="aboutKernel">-</span></div>
+    </div>
+
+    <div class="about-desc">
+      WebUI 中的“启用 Hook 注入”开关会写入模块目录下的 <b>hook_enabled</b> 文件：值为 <b>1</b> 时目标应用启动会加载 Zygisk 模块并注入 Hook；值为 <b>0</b> 时直接跳过注入。修改开关后，请重启目标应用使其生效。
+    </div>
+  </section>
+
+  <nav class="nav">
+    <div class="nav-inner">
+      <button class="nav-btn active" data-tab="home" onclick="switchTab('home')">
+        <span class="nav-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V21h13V9.5"/><path d="M9.5 21v-6h5v6"/>
+          </svg>
+        </span>
+        <span>首页</span>
+      </button>
+      <button class="nav-btn" data-tab="target" onclick="switchTab('target')">
+        <span class="nav-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3 3 8l9 5 9-5-9-5z"/><path d="m3 13 9 5 9-5"/><path d="m3 18 9 5 9-5" opacity=".55"/>
+          </svg>
+        </span>
+        <span>目标</span>
+      </button>
+      <button class="nav-btn" data-tab="about" onclick="switchTab('about')">
+        <span class="nav-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r=".7" fill="currentColor"/>
+          </svg>
+        </span>
+        <span>关于</span>
+      </button>
+    </div>
+  </nav>
+
+  <div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  "use strict";
+  var MODULE_ID = "boss_auto_zygisk";
+  var MODULE_DIR = "/data/adb/modules/" + MODULE_ID;
+  var CONFIG_FILE = MODULE_DIR + "/hook_enabled";
+  var TARGET_PKG = "com.hpbr.bosszhipin";
+  var TARGET_NAME = "BOSS直聘";
+
+  var state = { enabled: true, installed: false, version: "Zygisk", abi: "-", busy: false };
+
+  function $(id) { return document.getElementById(id); }
+
+  function hasKsu() {
+    return typeof window.ksu !== "undefined" && typeof window.ksu.exec === "function";
+  }
+
+  function ksuExec(command) {
+    return new Promise(function (resolve) {
+      if (!hasKsu()) {
+        resolve({ errno: 127, stdout: "", stderr: "KSU bridge unavailable" });
+        return;
+      }
+      var callbackName = "__ksu_cb_" + Date.now() + "_" + Math.floor(Math.random() * 100000);
+      var settled = false;
+      window[callbackName] = function (errno, stdout, stderr) {
+        if (settled) return;
+        settled = true;
+        delete window[callbackName];
+        resolve({
+          errno: Number(errno) || 0,
+          stdout: stdout == null ? "" : String(stdout),
+          stderr: stderr == null ? "" : String(stderr)
+        });
+      };
+      try {
+        window.ksu.exec(command, JSON.stringify({}), callbackName);
+      } catch (e) {
+        settled = true;
+        delete window[callbackName];
+        resolve({ errno: 1, stdout: "", stderr: String(e) });
+        return;
+      }
+      setTimeout(function () {
+        if (settled) return;
+        settled = true;
+        delete window[callbackName];
+        resolve({ errno: 124, stdout: "", stderr: "timeout" });
+      }, 15000);
+    });
+  }
+
+  var toastTimer = null;
+  function showToast(message) {
+    var el = $("toast");
+    el.textContent = message;
+    el.classList.add("show");
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove("show"); }, 2400);
+  }
+  function toast(message) {
+    try {
+      if (hasKsu() && typeof window.ksu.toast === "function") {
+        window.ksu.toast(message);
+        return;
+      }
+    } catch (e) { /* ignore */ }
+    showToast(message);
+  }
+
+  function setText(id, text) {
+    var el = $(id);
+    if (el) el.textContent = text;
+  }
+
+  function render() {
+    var enabled = state.enabled;
+    var version = state.version || "Zygisk";
+    setText("versionTop", version);
+    setText("versionTarget", version);
+    setText("versionAbout", version);
+    setText("aboutVersion", version);
+
+    var hero = $("heroCard");
+    hero.classList.toggle("off", !enabled);
+    $("heroIcon").innerHTML = enabled
+      ? '<svg viewBox="0 0 24 24" fill="none" stroke="#7CFFA0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12.5 11.2 14.7 15.5 10.2"/></svg>'
+      : '<svg viewBox="0 0 24 24" fill="none" stroke="#FFB4AE" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="9.5" y1="9.5" x2="14.5" y2="14.5"/><line x1="14.5" y1="9.5" x2="9.5" y2="14.5"/></svg>';
+    setText("heroTitle", enabled ? "注入已就绪" : "注入已关闭");
+    setText("heroSub", enabled
+      ? "已启用 1 个注入目标，目标进程启动时将加载 Hook。"
+      : "Hook 已关闭，目标应用启动时不会注入；开启后请重启目标应用。");
+
+    setText("statEnabled", enabled ? "1" : "0");
+    setText("statInstalled", state.installed ? "1" : "0");
+
+    setSwitch("homeSwitch", enabled);
+    setSwitch("targetSwitch", enabled);
+    $("targetCount").textContent = (enabled ? "1" : "0") + " / 1 已启用";
+    setText("homeSwitchSub", enabled
+      ? "当前已开启；关闭后目标应用重启时不会加载模块"
+      : "当前已关闭；开启后需要重启目标应用才会重新注入");
+
+    var installedEl = $("targetInstalled");
+    installedEl.innerHTML = state.installed
+      ? '<span class="status-dot"></span>已安装'
+      : '<span class="status-dot off"></span>未检测到安装';
+    setText("targetStatusTitle", enabled ? "Hook 已开启" : "Hook 已关闭");
+    setText("targetStatusSub", enabled
+      ? "目标进程启动时由 Zygisk 加载 DEX 并安装 Hook"
+      : "目标进程启动时会直接跳过模块加载，不安装 Hook");
+    setText("aboutAbi", state.abi || "-");
+  }
+
+  function setSwitch(id, on) {
+    var el = $(id);
+    if (!el) return;
+    el.setAttribute("aria-checked", on ? "true" : "false");
+    el.disabled = state.busy;
+  }
+
+  async function refreshState(userTriggered) {
+    var btn = $("refreshBtn");
+    if (btn) btn.classList.add("spin");
+    var results = await Promise.all([
+      ksuExec("cat " + CONFIG_FILE + " 2>/dev/null || echo 1"),
+      ksuExec("grep -m1 '^version=' " + MODULE_DIR + "/module.prop 2>/dev/null | cut -d= -f2-"),
+      ksuExec("pm path " + TARGET_PKG + " >/dev/null 2>&1 && echo 1 || echo 0"),
+      ksuExec("getprop ro.product.cpu.abi"),
+      ksuExec("getprop ro.product.model"),
+      ksuExec("getprop ro.build.version.release"),
+      ksuExec("uname -r"),
+      ksuExec("date +%H:%M:%S")
+    ]);
+    var flag = results[0].stdout.trim();
+    state.enabled = flag !== "0";
+    state.version = results[1].stdout.trim() || "Zygisk";
+    state.installed = results[2].stdout.trim() === "1";
+    state.abi = results[3].stdout.trim() || "-";
+    var model = results[4].stdout.trim() || "-";
+    var android = results[5].stdout.trim() || "-";
+    var kernel = results[6].stdout.trim() || "-";
+    var time = results[7].stdout.trim() || "--:--:--";
+    setText("heroTime", "更新于 " + time);
+    setText("aboutModel", model);
+    setText("aboutAndroid", android ? "Android " + android : "-");
+    setText("aboutKernel", kernel);
+    render();
+    setTimeout(function () { if (btn) btn.classList.remove("spin"); }, 720);
+    if (userTriggered) {
+      if (!hasKsu()) toast("请在 KernelSU 管理器的 WebUI 中打开本页面");
+      else toast("状态已刷新");
+    }
+  }
+
+  async function toggleHook() {
+    if (state.busy) return;
+    var next = !state.enabled;
+    state.busy = true;
+    render();
+    var cmd = "mkdir -p " + MODULE_DIR + " && printf '" + (next ? "1" : "0") + "' > " + CONFIG_FILE + " && chmod 644 " + CONFIG_FILE;
+    var res = await ksuExec(cmd);
+    state.busy = false;
+    if (res.errno !== 0) {
+      render();
+      toast("写入失败：" + (res.stderr || ("errno " + res.errno)));
+      return;
+    }
+    state.enabled = next;
+    render();
+    toast(next ? "已开启 Hook，重启" + TARGET_NAME + "后生效" : "已关闭 Hook，重启" + TARGET_NAME + "后生效");
+  }
+
+  async function restartTarget() {
+    if (state.busy) return;
+    state.busy = true;
+    render();
+    var res = await ksuExec("am force-stop " + TARGET_PKG + "; sleep 0.3; monkey -p " + TARGET_PKG + " -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true");
+    state.busy = false;
+    render();
+    if (res.errno !== 0) {
+      toast("操作失败：" + (res.stderr || ("errno " + res.errno)));
+    } else {
+      toast("已重启" + TARGET_NAME + "，当前 Hook 开关已生效");
+    }
+  }
+
+  function switchTab(tab) {
+    ["home", "target", "about"].forEach(function (name) {
+      var page = $("page-" + name);
+      if (page) page.classList.toggle("active", name === tab);
+    });
+    document.querySelectorAll(".nav-btn").forEach(function (btn) {
+      btn.classList.toggle("active", btn.getAttribute("data-tab") === tab);
+    });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  window.switchTab = switchTab;
+  window.refreshState = refreshState;
+  window.toggleHook = toggleHook;
+  window.restartTarget = restartTarget;
+
+  render();
+  refreshState(false);
+})();
+</script>
+</body>
+</html>

@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.4.2] - 2026-12-17
+
+### 新增 / 优化
+- **仪表盘模块状态行新增运行模式检测**：
+  - 根据 Hook 心跳携带的模式信息，区分显示“LSPosed 模式运行中 / Zygisk 模式运行中”及对应的已加载状态
+  - 检测中或未检测到模块时保持原有提示；Zygisk 模式下额外提示可在 KernelSU WebUI 中开关 Hook
+- **Zygisk 独立版新增 KSU WebUI（`standalone/module/webroot/index.html`）**：
+  - 刷入 Zygisk 模块后，在 KernelSU 管理器模块详情中可直接打开 WebUI
+  - 包含「首页 / 目标 / 关于」三个标签页：注入状态、已启用目标、目标安装状态、快捷重启目标应用、模块信息与设备信息
+  - 提供“启用 Hook 注入”开关，实时写入 `/data/adb/modules/boss_auto_zygisk/hook_enabled`（`1` 开启 / `0` 关闭；文件不存在默认开启）
+  - 原生 Zygisk 在目标应用 `preAppSpecialize` 阶段读取该开关，关闭后直接跳过 DEX 加载与 Hook 注入并卸载模块库；修改开关后重启目标应用生效
+  - `tools/build_zygisk.ps1` 打包时自动将 `webroot/` 资源写入 Zygisk 模块 zip
+
 ## [1.4.1] - 2026-12-17
 
 ### 修复

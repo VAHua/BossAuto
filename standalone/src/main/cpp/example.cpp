@@ -40,6 +40,22 @@ jboolean Java_de_robv_android_xposed_XposedBridge_disableHiddenApiRestrictions(J
 
 // DEX file path (modify to your module name)
 static const char* DEX_PATH = "/data/adb/modules/boss_auto_zygisk/classes.dex";
+// KSU WebUI 开关：文件内容为 0 时跳过注入；文件不存在时默认开启
+static const char* HOOK_ENABLED_PATH = "/data/adb/modules/boss_auto_zygisk/hook_enabled";
+
+static bool isHookEnabledByWebUi() {
+    int fd = open(HOOK_ENABLED_PATH, O_RDONLY);
+    if (fd < 0) return true;
+    char buf[16] = {0};
+    ssize_t n = read(fd, buf, sizeof(buf) - 1);
+    close(fd);
+    if (n <= 0) return true;
+    for (ssize_t i = 0; i < n; i++) {
+        if (buf[i] == '0') return false;
+        if (buf[i] == '1') return true;
+    }
+    return true;
+}
 
 // Helper class name (standalone entry)
 static const char* HELPER_CLASS_NAME = "io.github.vahuaer.bosshelper.standalone.StandaloneEntry";
@@ -710,12 +726,18 @@ public:
         bool target = p != nullptr && strcmp(p, "com.hpbr.bosszhipin") == 0;
 
         if (target) {
-            f = true;
-            if (!loadDexToMemory()) {
-                LOGE("Failed to load DEX payload");
+            if (!isHookEnabledByWebUi()) {
+                LOGI("Hook disabled by KSU WebUI for %s; skipping injection", p ? p : "target");
                 f = false;
+                api->setOption(zygisk::Option::DLCLOSE_MODULE_LIBRARY);
             } else {
-                LOGI("Target app: %s", p);
+                f = true;
+                if (!loadDexToMemory()) {
+                    LOGE("Failed to load DEX payload");
+                    f = false;
+                } else {
+                    LOGI("Target app: %s", p);
+                }
             }
         } else {
             // Not target app, unload module immediately

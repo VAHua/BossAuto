@@ -1,6 +1,6 @@
 id=boss_auto_zygisk
 name=BOSS Auto Zygisk
-version=v1.4.1
-versionCode=34
+version=v1.4.2
+versionCode=35
 author=by.酷安：苏格拉没有底寻雾启示
-description=BOSS直聘自动投递 Zygisk 独立版（LSPlant + DEX 载荷）
+description=BOSS直聘自动投递 Zygisk 独立版（LSPlant + DEX 载荷，支持 KSU WebUI 开关）

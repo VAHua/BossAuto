@@ -22,6 +22,7 @@ object ConfigRepository {
     const val KEY_MAX_DELAY = "max_delay_ms"
     const val KEY_GREETING_BACK = "auto_back_after_greet"
     const val KEY_HOOK_LOADED = "hook_loaded"
+    const val KEY_HOOK_MODE = "hook_mode"
     const val KEY_LAST_HEARTBEAT = "last_heartbeat"
     const val KEY_HOOK_PROBE_STARTED = "hook_probe_started"
     const val KEY_FAST_MODE = "fast_mode"
@@ -62,6 +63,13 @@ object ConfigRepository {
     fun isHookLoaded(context: Context): Boolean =
         getPrefs(context).getBoolean(KEY_HOOK_LOADED, false)
 
+    fun setHookMode(context: Context, mode: String) {
+        getPrefs(context).edit().putString(KEY_HOOK_MODE, mode).apply()
+    }
+
+    fun getHookMode(context: Context): String =
+        getPrefs(context).getString(KEY_HOOK_MODE, "") ?: ""
+
     fun touchHeartbeat(context: Context) {
         getPrefs(context).edit().putLong(KEY_LAST_HEARTBEAT, System.currentTimeMillis()).apply()
     }
@@ -77,6 +85,7 @@ object ConfigRepository {
     fun beginHookProbe(context: Context) {
         getPrefs(context).edit()
             .putBoolean(KEY_HOOK_LOADED, false)
+            .putString(KEY_HOOK_MODE, "")
             .putLong(KEY_LAST_HEARTBEAT, 0L)
             .putLong(KEY_HOOK_PROBE_STARTED, System.currentTimeMillis())
             .apply()

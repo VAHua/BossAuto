@@ -30,6 +30,8 @@ BOSS 直聘全自动投递与 AI 求职助手，支持 LSPosed / Zygisk 双模�
 - **自动发简历**：HR 提到“简历/附件”时自动同意请求或发送附件简历，并按岗位匹配多份简历
 - **投递数据分析**：近 7/14 天趋势、岗位分布 TOP5/TOP10、地区分布 TOP5/TOP10、状态统计
 - **Miuix UI**：HyperOS 风格页头与圆角卡片、SuperSwitch / SuperArrow 设置项、胶囊 Chip、Miuix 底部导航、跟随系统深色模式
+- **模式检测**：仪表盘模块状态行显示当前为 LSPosed 模式还是 Zygisk 模式
+- **KSU WebUI（Zygisk 版）**：在 KernelSU WebUI 中查看注入状态、开启 / 关闭 Hook 注入、重启目标应用；关闭后目标应用重启即不再加载 Hook
 - **自动检测更新**：启动时检查 GitHub Release，发现新版本在仪表盘与关于页提示并可打开下载链接
 
 ## 安装

@@ -26,6 +26,7 @@ module.prop
 classes.dex
 zygisk/arm64-v8a.so
 zygisk/armeabi-v7a.so
+webroot/index.html
 ```
 
 ## 安装
@@ -36,6 +37,14 @@ zygisk/armeabi-v7a.so
 4. 安装控制端 APK（`BOSS_Auto_v<version>.apk`）。
 5. 强制停止 BOSS 直聘。
 6. 打开 BOSS 直聘，进入职位列表页，在悬浮窗或控制端点击开始。
+
+## KSU WebUI 开关
+
+- 在 KernelSU 管理器 → 模块 → **BOSS Auto Zygisk** → **WebUI** 打开网页界面（需要支持 KSU WebUI 的管理器，Magisk 原生管理器没有此入口）。
+- WebUI 包含「首页 / 目标 / 关于」三个标签页：查看注入状态与目标安装状态、开启 / 关闭 Hook 注入、重启 BOSS 直聘、查看模块版本 / ABI / 设备信息。
+- 开关保存在 `/data/adb/modules/boss_auto_zygisk/hook_enabled`：`1` 开启、`0` 关闭；文件不存在时默认开启。
+- 关闭后原生 Zygisk 在 BOSS 直聘启动时直接跳过 DEX 加载与 Hook 注入；修改开关后请重启（或在 WebUI 中一键重启）BOSS 直聘。
+- 控制端仪表盘会显示当前运行模式：`LSPosed 模式` 或 `Zygisk 模式`。
 
 ## 功能
 

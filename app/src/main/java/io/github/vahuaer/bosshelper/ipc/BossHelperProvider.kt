@@ -126,12 +126,18 @@ class BossHelperProvider : ContentProvider() {
             METHOD_HEARTBEAT -> {
                 val loaded = extras?.getBoolean("loaded", true) ?: true
                 val sentAt = extras?.getLong("sent_at", 0L) ?: 0L
+                val hookMode = extras?.getString("hook_mode") ?: ""
                 val probeStartedAt = ConfigRepository.getHookProbeStarted(ctx)
                 // 忽略本次检测开始前旧进程排队发出的心跳，防止取消作用域后仍误判已加载
                 val isFresh = sentAt <= 0L || sentAt >= probeStartedAt
                 if (isFresh) {
                     ConfigRepository.setHookLoaded(ctx, loaded)
-                    if (loaded) ConfigRepository.touchHeartbeat(ctx)
+                    if (loaded) {
+                        ConfigRepository.touchHeartbeat(ctx)
+                        if (hookMode == "zygisk" || hookMode == "lsposed") {
+                            ConfigRepository.setHookMode(ctx, hookMode)
+                        }
+                    }
                 }
                 reply.putBoolean("ok", true)
                 reply.putBoolean("accepted", isFresh)

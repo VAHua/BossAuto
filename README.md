@@ -171,7 +171,7 @@ AI 聊天功能（在聊天页打开时生效）：
 
 ### LSPosed 模式
 
-1. 下载并安装 `BOSS_Auto_v1.4.1.apk`。
+1. 下载并安装 `BOSS_Auto_v1.4.2.apk`。
 2. 打开 LSPosed → 模块 → 启用 **BOSS Auto**。
 3. 作用域勾选 **BOSS 直聘（com.hpbr.bosszhipin）**。
 4. 强制停止 BOSS 直聘。
@@ -182,8 +182,8 @@ AI 聊天功能（在聊天页打开时生效）：
 ### Zygisk 独立模式
 
 1. 确保 Magisk / KernelSU 已启用 Zygisk。
-2. 刷入 `BOSS_Auto_Zygisk_v1.4.1.zip`，重启手机。
-3. 安装控制端 APK `BOSS_Auto_v1.4.1.apk`。
+2. 刷入 `BOSS_Auto_Zygisk_v1.4.2.zip`，重启手机。
+3. 安装控制端 APK `BOSS_Auto_v1.4.2.apk`。
 4. **在 LSPosed 中停用 BOSS Auto 对 BOSS 直聘的作用域**，避免重复 Hook。
 5. 强制停止 BOSS 直聘，再打开。
 
@@ -193,6 +193,8 @@ AI 聊天功能（在聊天页打开时生效）：
 
 - 原理：Zygisk + LSPlant + Dobby，在 BOSS 进程内加载 `classes.dex` 并安装 Hook。
 - 自带精简 Xposed API 兼容层（`XposedBridge` / `XposedHelpers` / `XC_MethodHook`）。
+- **KSU WebUI 开关**：KernelSU 管理器 → 本模块 → WebUI，提供「首页 / 目标 / 关于」页面，可查看注入状态、开启 / 关闭 Hook 注入、重启 BOSS 直聘；开关保存在 `/data/adb/modules/boss_auto_zygisk/hook_enabled`，关闭后目标应用重启即不再注入。
+- **模式检测**：仪表盘模块状态行会显示当前为 `LSPosed 模式` 还是 `Zygisk 模式`（含心跳时间）；Zygisk 模式下会提示可在 KernelSU WebUI 中开关 Hook。
 - 控制端 APK 仍需安装，用于配置、简历、AI 设置与数据统计。
 - 构建：`powershell -ExecutionPolicy Bypass -File tools/build_zygisk.ps1`
 - 详细说明与日志标签：[standalone/README.md](standalone/README.md)

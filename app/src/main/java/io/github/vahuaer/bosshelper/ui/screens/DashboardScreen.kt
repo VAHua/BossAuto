@@ -124,14 +124,20 @@ fun DashboardScreen(
     }
     val lastHeartbeat = remember(nowTick) { ConfigRepository.getLastHeartbeat(context) }
     val hookLoaded = remember(nowTick) { ConfigRepository.isHookLoaded(context) }
+    val hookMode = remember(nowTick) { ConfigRepository.getHookMode(context) }
     val probeStartedAt = remember(nowTick) { ConfigRepository.getHookProbeStarted(context) }
     val probeAge = if (probeStartedAt > 0L) (nowTick - probeStartedAt).coerceAtLeast(0L) else Long.MAX_VALUE
     val probing = !hookLoaded && probeAge < 5_000L
     val heartbeatAge = if (lastHeartbeat > 0) nowTick - lastHeartbeat else Long.MAX_VALUE
     val hookRunning = hookLoaded && heartbeatAge < 15_000
+    val hookModeLabel = when (hookMode) {
+        "zygisk" -> "Zygisk 模式"
+        "lsposed" -> "LSPosed 模式"
+        else -> "模块"
+    }
     val hookStatusText = when {
-        hookRunning -> "模块运行中 · 心跳 ${(heartbeatAge / 1000).coerceAtLeast(0)}s 前"
-        hookLoaded -> "模块已加载 · 打开 BOSS 直聘后开始工作"
+        hookRunning -> "${hookModeLabel}运行中 · 心跳 ${(heartbeatAge / 1000).coerceAtLeast(0)}s 前"
+        hookLoaded -> "${hookModeLabel}已加载 · 打开 BOSS 直聘后开始工作"
         probing -> "正在检测模块状态..."
         else -> "未检测到模块，请确认 LSPosed / Zygisk 已启用并勾选 BOSS 直聘"
     }
@@ -282,7 +288,21 @@ fun DashboardScreen(
                         text = hookStatusText,
                         fontSize = 12.5.sp,
                         lineHeight = 17.sp,
-                        color = hookStatusColor
+                        color = hookStatusColor,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                if (hookLoaded && hookMode == "zygisk") {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = "Zygisk 模式：可在 KernelSU 管理器的本模块 WebUI 中开启或关闭 Hook",
+                        fontSize = 11.5.sp,
+                        lineHeight = 16.sp,
+                        color = if (isAutoEnabled) {
+                            primaryTextColor.copy(alpha = 0.68f)
+                        } else {
+                            MiuixTheme.colorScheme.onSurfaceVariantSummary
+                        }
                     )
                 }
 

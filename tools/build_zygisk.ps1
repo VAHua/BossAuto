@@ -66,6 +66,13 @@ Add-ZipFile "module.prop" "module.prop"
 Add-ZipFile "classes.dex" "classes.dex"
 Add-ZipFile "zygisk\arm64-v8a.so" "zygisk/arm64-v8a.so"
 Add-ZipFile "zygisk\armeabi-v7a.so" "zygisk/armeabi-v7a.so"
+$webrootDir = (Resolve-Path (Join-Path $moduleDir "webroot")).Path
+if (Test-Path $webrootDir) {
+    Get-ChildItem $webrootDir -Recurse -File | ForEach-Object {
+        $rel = $_.FullName.Substring($webrootDir.Length + 1)
+        Add-ZipFile (Join-Path "webroot" $rel) ("webroot/" + $rel.Replace('\', '/'))
+    }
+}
 $zip.Dispose()
 
 Write-Host "==> output: $out"
