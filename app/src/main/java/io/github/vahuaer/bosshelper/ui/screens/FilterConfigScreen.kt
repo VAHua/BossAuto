@@ -750,7 +750,7 @@ fun FilterConfigScreen() {
         SectionCard(
             number = "7",
             title = "AI 设置",
-            subtitle = "支持 DeepSeek / 硅基流动 / 火山引擎 / 阿里云百炼 / 讯飞星火 / 智谱 / Kimi / OpenAI 等"
+            subtitle = "支持 DeepSeek / 硅基流动 / 火山引擎 / 阿里云百炼 / 讯飞星火 / 智谱 / Kimi / MiniMax / 百度千帆 / OpenAI / Gemini / OpenRouter 等"
         ) {
             val currentPreset = AiConfigStore.preset(aiProvider)
             FlowRow(
@@ -780,7 +780,7 @@ fun FilterConfigScreen() {
             if (currentPreset.models.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
-                    text = "预设模型（点击快速填入，也可在下方手动输入最新模型名）",
+                    text = "预设模型（按 2026-12 官方文档更新，点击快速填入；也可在下方手动输入最新模型名）",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -823,7 +823,7 @@ fun FilterConfigScreen() {
                 value = aiModel,
                 onValueChange = { aiModel = it },
                 label = { Text("模型名称") },
-                placeholder = { Text(currentPreset.defaultModel.ifBlank { "deepseek-chat" }) },
+                placeholder = { Text(currentPreset.defaultModel.ifBlank { "deepseek-flash" }) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 shape = RoundedCornerShape(18.dp)

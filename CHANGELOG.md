@@ -1,5 +1,28 @@
 # Changelog
 
+## [1.3.18] - 2026-12-17
+
+### 修复
+- 修复控制端缺少 `INTERNET` 权限导致 AI 测试连接、AI 分析、AI 回复与 GitHub 更新检测报错 `Permission denied (missing INTERNET permission?)` 的问题
+- 补充 `ACCESS_NETWORK_STATE` 权限
+- 允许自定义本地 HTTP 接口（如 Ollama / OneAPI）访问
+
+### 新增 / 优化
+- **按 2026-12 各厂商官方文档全面更新 AI 服务商与模型预设**：
+  - DeepSeek 官方：`deepseek-flash`（V4.1 Flash）、`deepseek-v4-pro`（V4 Pro），移除已停用的 `deepseek-chat` / `deepseek-reasoner`
+  - 硅基流动：DeepSeek V4.1 Flash / V4 Pro、GLM-5.3 / 5.3 Flash、Kimi K3、Qwen3.8 27B、Qwen3.6 35B A3B
+  - 火山方舟：豆包 Seed 2.2 Turbo、Seed 2.1 Pro / Lite、DeepSeek V4.1 Flash / V4 Pro、GLM-5.4、Kimi K3.1 Pro
+  - 讯飞星火：切换至星辰 MaaS 新地址 `https://maas-api.cn-huabei-1.xf-yun.com/v2`，内置 `spark-x2.6` / `spark-x2.6-4b` / `spark-x2.6-preview`
+  - 阿里云百炼：Qwen3.7 Plus / Max、Qwen3.8 Flash / Max、Qwen4 Max、DeepSeek V4.1 Flash、Kimi K3.1 Pro、GLM-5.3
+  - 智谱 AI：GLM-5.4、GLM-5.3、GLM-5.3 Flash / FlashX、GLM-4.7 Flash（免费）
+  - 月之暗面 Kimi：Kimi K3.1 Pro、K3.1 Pro 高速版、Kimi K3
+  - MiniMax：更换国内站地址为 `https://api.minimax.cn/v1`，内置 MiniMax M3.1 Flash、M4、M4 高速版、M3、DeepSeek Flash
+  - 百度千帆：文心 ERNIE 5.5 Flash Preview、DeepSeek V4.1 Flash
+  - OpenAI：GPT-6.2 Sol / Astra、GPT-6.3 Astra、GPT-6.1 Terra、GPT-6 Luna
+  - **新增 Google Gemini**：使用官方 OpenAI 兼容地址 `https://generativelanguage.googleapis.com/v1beta/openai/`，内置 Gemini 4 Hydrogen / Neon / Carbon、Gemini 3.8 Flash、Gemini 3.6 Flash、Gemini 3.5 Flash-Lite
+  - OpenRouter：同步为当前可用的 DeepSeek V4.1 Flash、GPT-6.2 Sol / 6.3 Astra、Gemini 4 Neon、Claude Sonnet 5.5、Kimi K3.1 Pro、GLM-5.4、Qwen3.8 Flash Next
+- **适配默认开启深度思考的新一代模型**：DeepSeek / 火山方舟关闭思考，Kimi / MiniMax / 智谱 / OpenAI / Gemini 降低思考强度，百炼 Qwen 关闭思考；提高 AI 输出上限；连接测试在模型仅返回思考过程时也能正确判定为连接成功
+
 ## [1.3.17] - 2026-12-16
 
 ### 新增 / 优化

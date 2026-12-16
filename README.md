@@ -76,20 +76,21 @@
 
 | 服务商 | 默认 Base URL | 默认模型 | 内置模型预设 / 说明 |
 | --- | --- | --- | --- |
-| DeepSeek 官方 | `https://api.deepseek.com/v1` | `deepseek-chat` | `deepseek-chat`（V3）、`deepseek-reasoner`（R1） |
-| 硅基流动 | `https://api.siliconflow.cn/v1` | `deepseek-ai/DeepSeek-V3` | DeepSeek V3 / R1、Qwen2.5 7B / 72B、QwQ 32B、GLM-4 9B、Llama 3.3 70B |
-| 火山引擎 | `https://ark.cn-beijing.volces.com/api/v3` | `doubao-pro-32k` | 豆包 Pro / Lite / 1.5 Pro 32K、DeepSeek V3 / R1；也可填写方舟接入点 ID（`ep-...`） |
-| 阿里云百炼 | `https://dashscope.aliyuncs.com/compatible-mode/v1` | `qwen-plus` | 通义千问 Plus / Turbo / Max / Long、DeepSeek V3 / R1 |
-| 讯飞星火 | `https://spark-api-open.xf-yun.com/v1` | `generalv3.5` | 4.0Ultra、Max 32K、Pro 128K、General 3.5、Lite |
-| 智谱 AI | `https://open.bigmodel.cn/api/paas/v4` | `glm-4-flash` | GLM-4 Plus / Flash / Air / Long |
-| 月之暗面 Kimi | `https://api.moonshot.cn/v1` | `moonshot-v1-8k` | Kimi 8K / 32K / 128K |
-| MiniMax | `https://api.minimax.chat/v1` | `abab6.5s-chat` | abab6.5s、abab6.5、MiniMax-Text-01 |
-| 百度千帆 | `https://qianfan.baidubce.com/v2` | `ernie-4.0-turbo-8k` | 文心 4.0 Turbo / 4.0 / 3.5、DeepSeek V3 / R1 |
-| OpenAI | `https://api.openai.com/v1` | `gpt-4o-mini` | GPT-4o mini、GPT-4o、GPT-4.1 mini、GPT-4.1 |
-| OpenRouter | `https://openrouter.ai/api/v1` | `deepseek/deepseek-chat` | DeepSeek、GPT-4o mini、Gemini 2.0 Flash、Claude 3.5 Sonnet |
+| DeepSeek 官方 | `https://api.deepseek.com/v1` | `deepseek-flash` | DeepSeek V4.1 Flash（`deepseek-flash`）、DeepSeek V4 Pro（`deepseek-v4-pro`） |
+| 硅基流动 | `https://api.siliconflow.cn/v1` | `deepseek-ai/DeepSeek-V4.1-Flash` | DeepSeek V4.1 Flash / V4 Pro、GLM-5.3 / 5.3 Flash、Kimi K3、Qwen3.8 27B、Qwen3.6 35B A3B |
+| 火山引擎 | `https://ark.cn-beijing.volces.com/api/v3` | `doubao-seed-2-2-turbo-261215` | 豆包 Seed 2.2 Turbo / 2.1 Pro / 2.1 Lite、DeepSeek V4.1 Flash / V4 Pro、GLM-5.4、Kimi K3.1 Pro；也可填写方舟接入点 ID（`ep-...`） |
+| 阿里云百炼 | `https://dashscope.aliyuncs.com/compatible-mode/v1` | `qwen3.7-plus` | Qwen3.7 Plus / Max、Qwen3.8 Flash / Max、Qwen4 Max、DeepSeek V4.1 Flash、Kimi K3.1 Pro、GLM-5.3 |
+| 讯飞星火 | `https://maas-api.cn-huabei-1.xf-yun.com/v2` | `spark-x2.6` | Spark-X2.6、Spark-X2.6-4B、Spark-X2.6-Preview；旧版星火 1.0 接口请手动切换 |
+| 智谱 AI | `https://open.bigmodel.cn/api/paas/v4` | `glm-5.3-flash` | GLM-5.4、GLM-5.3、GLM-5.3 Flash / FlashX、GLM-4.7 Flash（免费） |
+| 月之暗面 Kimi | `https://api.moonshot.cn/v1` | `kimi-k3.1-pro` | Kimi K3.1 Pro、K3.1 Pro 高速版、Kimi K3 |
+| MiniMax | `https://api.minimax.cn/v1` | `MiniMax-M3.1-Flash` | MiniMax M3.1 Flash、M4、M4 高速版、M3、DeepSeek Flash；国际站请改为 `https://api.minimax.io/v1` |
+| 百度千帆 | `https://qianfan.baidubce.com/v2` | `ernie-5.5-flash-preview` | 文心 ERNIE 5.5 Flash Preview、DeepSeek V4.1 Flash（1214 / 旧名兼容） |
+| OpenAI | `https://api.openai.com/v1` | `gpt-6.2-sol` | GPT-6.2 Sol / Astra、GPT-6.3 Astra、GPT-6.1 Terra、GPT-6 Luna |
+| Google Gemini | `https://generativelanguage.googleapis.com/v1beta/openai/` | `gemini-4-hydrogen` | Gemini 4 Hydrogen / Neon / Carbon、Gemini 3.8 Flash、3.6 Flash、3.5 Flash-Lite；使用官方 OpenAI 兼容接口，需要可访问 Google 的网络环境 |
+| OpenRouter | `https://openrouter.ai/api/v1` | `deepseek/deepseek-v4.1-flash-1214` | DeepSeek V4.1 Flash、GPT-6.2 Sol / 6.3 Astra、Gemini 4 Neon、Claude Sonnet 5.5、Kimi K3.1 Pro、GLM-5.4、Qwen3.8 Flash Next |
 | 自定义 / 本地 | 自行填写 | 自行填写 | 任意兼容 OpenAI 的接口，如 OneAPI、NewAPI、Ollama |
 
-配置项：Base URL、API Key、模型名称；每个服务商都内置多个常用模型预设，可点击快速填入，也可以手动输入最新模型名或火山方舟接入点 ID；支持 **测试 AI 连接**。
+配置项：Base URL、API Key、模型名称；以上预设已按 2026-12 各厂商官方文档更新。每个服务商都内置多个常用模型预设，可点击快速填入，也可以手动输入最新模型名或火山方舟接入点 ID；支持 **测试 AI 连接**。
 
 AI 聊天功能（在聊天页打开时生效）：
 
@@ -167,7 +168,7 @@ AI 聊天功能（在聊天页打开时生效）：
 
 ### LSPosed 模式
 
-1. 下载并安装 `BOSS_Auto_v1.3.17.apk`。
+1. 下载并安装 `BOSS_Auto_v1.3.18.apk`。
 2. 打开 LSPosed → 模块 → 启用 **BOSS Auto**。
 3. 作用域勾选 **BOSS 直聘（com.hpbr.bosszhipin）**。
 4. 强制停止 BOSS 直聘。
@@ -178,8 +179,8 @@ AI 聊天功能（在聊天页打开时生效）：
 ### Zygisk 独立模式
 
 1. 确保 Magisk / KernelSU 已启用 Zygisk。
-2. 刷入 `BOSS_Auto_Zygisk_v1.3.17.zip`，重启手机。
-3. 安装控制端 APK `BOSS_Auto_v1.3.17.apk`。
+2. 刷入 `BOSS_Auto_Zygisk_v1.3.18.zip`，重启手机。
+3. 安装控制端 APK `BOSS_Auto_v1.3.18.apk`。
 4. **在 LSPosed 中停用 BOSS Auto 对 BOSS 直聘的作用域**，避免重复 Hook。
 5. 强制停止 BOSS 直聘，再打开。
 

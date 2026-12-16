@@ -4,7 +4,7 @@ data class AiConfig(
     val provider: String = "siliconflow",
     val baseUrl: String = "https://api.siliconflow.cn/v1",
     val apiKey: String = "",
-    val model: String = "Qwen/Qwen2.5-7B-Instruct",
+    val model: String = "deepseek-ai/DeepSeek-V4.1-Flash",
     val timeoutSeconds: Int = 60,
     val chatEnabled: Boolean = false,
     val autoReply: Boolean = false,

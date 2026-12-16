@@ -17,9 +17,10 @@ object AiService {
             config = config,
             systemPrompt = "你是一个连接测试助手，只回复 OK。",
             userPrompt = "请回复 OK",
-            maxTokens = 16,
-            temperature = 0.0
-        ).trim()
+            maxTokens = 64,
+            temperature = 0.0,
+            acceptEmptyContent = true
+        ).trim().ifBlank { "OK" }
     }
 
     fun analyzeResume(config: AiConfig, resumeText: String): ResumeAnalysis {
@@ -33,7 +34,7 @@ object AiService {
                 简历内容：
                 ${resumeText.take(12000)}
             """.trimIndent(),
-            maxTokens = 1200,
+            maxTokens = 4096,
             temperature = 0.2
         )
         val json = parseJsonObject(content)
@@ -60,7 +61,7 @@ object AiService {
                 简历：
                 ${resumeContext(resume)}
             """.trimIndent(),
-            maxTokens = 500,
+            maxTokens = 2048,
             temperature = 0.7
         )
         return text.trim().trim('"', '“', '”')
@@ -107,7 +108,7 @@ object AiService {
                 最近聊天记录（按时间顺序，最多 20 条）：
                 ${transcript.ifBlank { "（暂无聊天记录）" }}
             """.trimIndent(),
-            maxTokens = 700,
+            maxTokens = 4096,
             temperature = 0.4
         )
         val json = parseJsonObject(content)
@@ -155,15 +156,17 @@ object AiService {
         systemPrompt: String,
         userPrompt: String,
         maxTokens: Int,
-        temperature: Double
+        temperature: Double,
+        acceptEmptyContent: Boolean = false
     ): String {
         require(config.baseUrl.isNotBlank()) { "AI 接口地址为空" }
         require(config.apiKey.isNotBlank()) { "AI API Key 为空" }
         require(config.model.isNotBlank()) { "AI 模型名为空" }
 
         val url = URL(config.baseUrl.trimEnd('/') + "/chat/completions")
+        val model = config.model
         val body = JSONObject().apply {
-            put("model", config.model)
+            put("model", model)
             put("messages", JSONArray().apply {
                 put(JSONObject().put("role", "system").put("content", systemPrompt))
                 put(JSONObject().put("role", "user").put("content", userPrompt))
@@ -171,6 +174,21 @@ object AiService {
             put("temperature", temperature)
             put("max_tokens", maxTokens)
             put("stream", false)
+            // 2026 年现役模型大多默认开启深度思考；按厂商参数关闭或降低思考强度，
+            // 避免聊天/简历判断只拿到 reasoning_content 而没有最终正文。
+            when (config.provider) {
+                "deepseek", "volcengine" -> put("thinking", JSONObject().put("type", "disabled"))
+                "moonshot", "minimax", "zhipu", "gemini" -> put("reasoning_effort", "low")
+                "dashscope" -> if (model.startsWith("qwen", ignoreCase = true)) {
+                    put("enable_thinking", false)
+                }
+                "openai" -> if (model.startsWith("gpt-6", ignoreCase = true) || model.startsWith("gpt-5", ignoreCase = true)) {
+                    put("reasoning_effort", "low")
+                    remove("max_tokens")
+                    put("max_completion_tokens", maxTokens)
+                    remove("temperature")
+                }
+            }
         }.toString()
 
         val conn = (url.openConnection() as HttpURLConnection).apply {
@@ -192,9 +210,16 @@ object AiService {
             }
             val root = JSONObject(responseText)
             val choices = root.optJSONArray("choices")
-            val content = choices?.optJSONObject(0)?.optJSONObject("message")?.optString("content", "")
+            val message = choices?.optJSONObject(0)?.optJSONObject("message")
                 ?: throw IllegalStateException("AI 返回格式异常: ${responseText.take(200)}")
-            if (content.isBlank()) throw IllegalStateException("AI 返回内容为空")
+            val content = message.optString("content", "")
+            if (content.isBlank()) {
+                if (acceptEmptyContent) return "OK"
+                if (message.optString("reasoning_content", "").isNotBlank()) {
+                    throw IllegalStateException("模型只返回了思考过程，未给出最终回答；请改用快速/非思考模型或调高输出上限")
+                }
+                throw IllegalStateException("AI 返回内容为空")
+            }
             return content
         } finally {
             conn.disconnect()
