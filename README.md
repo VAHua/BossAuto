@@ -33,7 +33,7 @@
 
 - **控制端 App**：Miuix（HyperOS 风格）设计，包含仪表盘、配置、简历、黑名单、关于五个页面。
 - **Hook 端**：支持 LSPosed 模块和 Zygisk 独立注入两种模式，复用同一套 `BossHookEngine`。
-- **AI 能力**：内置 DeepSeek / 硅基流动 / 火山引擎 / 阿里云百炼 / 讯飞星火 / 智谱 / Kimi / OpenAI 等常用接口与模型预设，也支持任意 OpenAI 兼容接口。
+- **AI 能力**：内置 DeepSeek / 硅基流动 / 火山引擎 / 阿里云百炼 / 讯飞星火 / 智谱 / Kimi / MiniMax / 百度千帆 / OpenAI / Gemini / OpenRouter / OpenCode Go 等常用接口与模型预设，也支持任意 OpenAI 兼容接口。
 - **双端通信**：通过 `ContentProvider` 跨进程通信，数据统一落在 Room 数据库。
 
 > ⚠️ 本项目仅用于学习 Android Hook 技术及提升个人求职投递效率，请遵守 BOSS 直聘用户协议与相关法律法规，使用风险自负。
@@ -91,9 +91,10 @@
 | OpenAI | `https://api.openai.com/v1` | `gpt-6.2-sol` | GPT-6.2 Sol / Astra、GPT-6.3 Astra、GPT-6.1 Terra、GPT-6 Luna |
 | Google Gemini | `https://generativelanguage.googleapis.com/v1beta/openai/` | `gemini-4-hydrogen` | Gemini 4 Hydrogen / Neon / Carbon、Gemini 3.8 Flash、3.6 Flash、3.5 Flash-Lite；使用官方 OpenAI 兼容接口，需要可访问 Google 的网络环境 |
 | OpenRouter | `https://openrouter.ai/api/v1` | `deepseek/deepseek-v4.1-flash-1214` | DeepSeek V4.1 Flash、GPT-6.2 Sol / 6.3 Astra、Gemini 4 Neon、Claude Sonnet 5.5、Kimi K3.1 Pro、GLM-5.4、Qwen3.8 Flash Next |
+| OpenCode Go | `https://opencode.ai/inference/go/openai/v1` | `deepseek-v4.1-flash` | 按官方 Go 订阅页面（opencode.ai/zh/console/go）预置全部 31 个模型：DeepSeek V4.1 Flash 1214 / V4 Pro、Kimi K3 / K3.1 Pro、Gemini 4 Argon、Qwen4 Max / Qwen3.8 Max / Flash / Qwen3.7 Plus、Grok 4.7、GLM-5.4 / 5.3 / 5.3-Flash、MiniMax M4 / M3.1 Flash / M3、Step 5、GPT-6 Luna / GPT-5.6 Luna、Claude Haiku 5.5、Hy4 / Hy4 flash、MiMo-V2.6-Pro / Flash、LongCat-2.5、Muse Ember 1.1、Muse Spark 1.2 / 1.3 Contributor、Beam Contributor、Iceman Contributor Free、SubQ Savant 1.4 Free；请求自动附带自有 `User-Agent` 与 `x-opencode-session` 会话标识；按量付费可改 Base URL 为 `https://opencode.ai/inference/openai/v1` |
 | 自定义 / 本地 | 自行填写 | 自行填写 | 任意兼容 OpenAI 的接口，如 OneAPI、NewAPI、Ollama |
 
-配置项：Base URL、API Key、模型名称；以上预设已按 2026-12 各厂商官方文档更新。每个服务商都内置多个常用模型预设，可点击快速填入，也可以手动输入最新模型名或火山方舟接入点 ID；支持 **测试 AI 连接**。
+配置项：Base URL、API Key、模型名称；以上预设已按 2026-12 各厂商官方文档更新（其中 OpenCode Go 预设按官方 Go 订阅页面 2026-12 列出的 31 个模型收录，标注限时 / 限地区的模型以官方控制台为准）。每个服务商都内置多个常用模型预设，可点击快速填入，也可以手动输入最新模型名或火山方舟接入点 ID；支持 **测试 AI 连接**。
 
 AI 聊天功能（在聊天页打开时生效）：
 
@@ -171,7 +172,7 @@ AI 聊天功能（在聊天页打开时生效）：
 
 ### LSPosed 模式
 
-1. 下载并安装 `BOSS_Auto_v1.4.2.apk`。
+1. 下载并安装 `BOSS_Auto_v1.4.3.apk`。
 2. 打开 LSPosed → 模块 → 启用 **BOSS Auto**。
 3. 作用域勾选 **BOSS 直聘（com.hpbr.bosszhipin）**。
 4. 强制停止 BOSS 直聘。
@@ -182,8 +183,8 @@ AI 聊天功能（在聊天页打开时生效）：
 ### Zygisk 独立模式
 
 1. 确保 Magisk / KernelSU 已启用 Zygisk。
-2. 刷入 `BOSS_Auto_Zygisk_v1.4.2.zip`，重启手机。
-3. 安装控制端 APK `BOSS_Auto_v1.4.2.apk`。
+2. 刷入 `BOSS_Auto_Zygisk_v1.4.3.zip`，重启手机。
+3. 安装控制端 APK `BOSS_Auto_v1.4.3.apk`。
 4. **在 LSPosed 中停用 BOSS Auto 对 BOSS 直聘的作用域**，避免重复 Hook。
 5. 强制停止 BOSS 直聘，再打开。
 

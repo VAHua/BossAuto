@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.4.3] - 2026-12-18
+
+### 新增 / 优化
+- **新增 OpenCode Go 服务商预设**：
+  - 默认 Base URL：`https://opencode.ai/inference/go/openai/v1`（OpenCode Go 订阅专用 OpenAI 兼容接口，实际请求 `/chat/completions`），默认模型：`deepseek-v4.1-flash`
+  - 按官方 Go 订阅页面（https://opencode.ai/zh/console/go ，2026-12）预置全部 31 个模型：DeepSeek V4.1 Flash 1214 / V4 Pro、Kimi K3 / K3.1 Pro、Gemini 4 Argon、Qwen4 Max / Qwen3.8 Max / Flash / Qwen3.7 Plus、Grok 4.7、GLM-5.4 / 5.3 / 5.3-Flash、MiniMax M4 / M3.1 Flash / M3、Step 5、GPT-6 Luna / GPT-5.6 Luna、Claude Haiku 5.5、Hy4 / Hy4 flash、MiMo-V2.6-Pro / Flash、LongCat-2.5、Muse Ember 1.1、Muse Spark 1.2 / 1.3 Contributor、Beam Contributor、Iceman Contributor Free、SubQ Savant 1.4 Free
+  - 使用 OpenCode Console API Key（`oc_sk_` 开头）；未订阅 Go 时可在配置页手动将 Base URL 改为按量付费地址 `https://opencode.ai/inference/openai/v1`
+  - 请求自动附带自有 `User-Agent: BossAuto/1.4.3` 与稳定会话标识 `x-opencode-session: ses_...`，满足 OpenCode Go 客户端要求；同时省略部分思考模型不接受的自定义 `temperature`
+- 配置页 AI 设置服务商列表文案同步补充 Gemini / OpenRouter / OpenCode Go
+
 ## [1.4.2] - 2026-12-17
 
 ### 新增 / 优化

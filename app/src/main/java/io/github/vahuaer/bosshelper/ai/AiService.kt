@@ -12,6 +12,10 @@ import java.net.URL
 
 object AiService {
 
+    private const val OPENCODE_USER_AGENT = "BossAuto/1.4.3"
+    private val openCodeSessionId: String =
+        "ses_" + java.util.UUID.randomUUID().toString().replace("-", "")
+
     fun testConnection(config: AiConfig): String {
         return chatCompletion(
             config = config,
@@ -164,6 +168,9 @@ object AiService {
         require(config.model.isNotBlank()) { "AI 模型名为空" }
 
         val url = URL(config.baseUrl.trimEnd('/') + "/chat/completions")
+        val isOpenCode = config.provider == "opencode" ||
+            url.host.equals("opencode.ai", ignoreCase = true) ||
+            url.host.endsWith(".opencode.ai", ignoreCase = true)
         val model = config.model
         val body = JSONObject().apply {
             put("model", model)
@@ -174,6 +181,10 @@ object AiService {
             put("temperature", temperature)
             put("max_tokens", maxTokens)
             put("stream", false)
+            if (isOpenCode) {
+                // Go 网关会把请求翻译到各模型原生 API，部分思考模型不接受自定义温度，统一省略
+                remove("temperature")
+            }
             // 2026 年现役模型大多默认开启深度思考；按厂商参数关闭或降低思考强度，
             // 避免聊天/简历判断只拿到 reasoning_content 而没有最终正文。
             when (config.provider) {
@@ -199,6 +210,11 @@ object AiService {
             setRequestProperty("Content-Type", "application/json; charset=utf-8")
             setRequestProperty("Authorization", "Bearer ${config.apiKey}")
             setRequestProperty("Accept", "application/json")
+            if (isOpenCode) {
+                // OpenCode Go 要求客户端发送自有 User-Agent 与会话 ID，用于路由与提示词缓存
+                setRequestProperty("User-Agent", OPENCODE_USER_AGENT)
+                setRequestProperty("x-opencode-session", openCodeSessionId)
+            }
         }
         try {
             OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(body) }

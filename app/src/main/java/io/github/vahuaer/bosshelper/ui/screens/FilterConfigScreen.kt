@@ -687,7 +687,7 @@ fun FilterConfigScreen() {
             MiuixSectionCard(
                 number = "7",
                 title = "AI 设置",
-                subtitle = "支持 DeepSeek / 硅基流动 / 火山引擎 / 阿里云百炼 / 讯飞星火 / 智谱 / Kimi / MiniMax / 百度千帆 / OpenAI / Gemini / OpenRouter 等"
+                subtitle = "支持 DeepSeek / 硅基流动 / 火山引擎 / 阿里云百炼 / 讯飞星火 / 智谱 / Kimi / MiniMax / 百度千帆 / OpenAI / Gemini / OpenRouter / OpenCode Go 等"
             ) {
                 val currentPreset = AiConfigStore.preset(aiProvider)
                 FlowRow(
