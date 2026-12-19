@@ -253,8 +253,14 @@ public:
                                   "_ZN3artL15GetMethodShortyEP7_JNIEnvP10_jmethodID", true) &&
             !RETRIEVE_FUNC_SYMBOL(GetMethodShorty,
                                   "_ZN3art15GetMethodShortyEP7_JNIEnvP10_jmethodID")) {
-            LOGE("Failed to find GetMethodShorty");
-            return false;
+            if (sdk_int >= kSdkAndroid16) {
+                LOGW("GetMethodShorty symbol is unavailable on sdk_int=%d, falling back to JNI "
+                     "reflection",
+                     sdk_int);
+            } else {
+                LOGE("Failed to find GetMethodShorty on sdk_int=%d", sdk_int);
+                return false;
+            }
         }
 
         !RETRIEVE_FUNC_SYMBOL(PrettyMethod, "_ZN3art9ArtMethod12PrettyMethodEPS0_b") &&

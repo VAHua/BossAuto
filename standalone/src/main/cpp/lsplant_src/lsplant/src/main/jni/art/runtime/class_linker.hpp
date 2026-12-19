@@ -144,20 +144,35 @@ public:
 
         if (!HookSyms(handler, FixupStaticTrampolinesWithThread, FixupStaticTrampolines,
                       FixupStaticTrampolinesRaw)) {
-            return false;
+            if (sdk_int >= kSdkAndroid16) {
+                LOGW("optional hook group [FixupStaticTrampolines] is unavailable on sdk_int=%d, "
+                     "continue without it",
+                     sdk_int);
+            } else {
+                LOGE("required hook group [FixupStaticTrampolines] is unavailable on sdk_int=%d",
+                     sdk_int);
+                return false;
+            }
         }
 
         if (!HookSyms(handler, RegisterNativeClassLinker, RegisterNative, RegisterNativeFast,
                       RegisterNativeThread) ||
             !HookSyms(handler, UnregisterNativeClassLinker, UnregisterNative, UnregisterNativeFast,
                       UnregisterNativeThread)) {
+            LOGE("required hook group [RegisterNative/UnregisterNative] is unavailable on "
+                 "sdk_int=%d",
+                 sdk_int);
             return false;
         }
 
         if (sdk_int >= __ANDROID_API_R__) {
             if constexpr (GetArch() != Arch::kX86 && GetArch() != Arch::kX86_64) {
                 // fixup static trampoline may have been inlined
-                HookSyms(handler, AdjustThreadVisibilityCounter, MarkVisiblyInitialized);
+                if (!HookSyms(handler, AdjustThreadVisibilityCounter, MarkVisiblyInitialized)) {
+                    LOGW("optional hook group [VisiblyInitializedCallback] is unavailable on "
+                         "sdk_int=%d, continue without it",
+                         sdk_int);
+                }
             }
         }
 

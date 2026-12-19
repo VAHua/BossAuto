@@ -12,7 +12,7 @@ import java.net.URL
 
 object AiService {
 
-    private const val OPENCODE_USER_AGENT = "BossAuto/1.4.3"
+    private const val OPENCODE_USER_AGENT = "BossAuto/1.4.4"
     private val openCodeSessionId: String =
         "ses_" + java.util.UUID.randomUUID().toString().replace("-", "")
 

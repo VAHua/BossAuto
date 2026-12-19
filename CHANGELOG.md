@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.4.4] - 2026-12-19
+
+### 修复
+- **修复 Zygisk 独立版在 Android 16 / 17（API 36 / 37）上 LSPlant 初始化失败、DEX 载荷无法加载的问题**（#2）：
+  - 新版 libart 不再通过 `.dynsym` 导出 `FixupStaticTrampolines`、`GarbageCollectCache`、`GetMethodShorty` 等 LSPlant 依赖的符号
+  - API 36+ 上将 `FixupStaticTrampolines`、`GarbageCollectCache` / `DoCollection`、`MoveObsoleteMethod` 等非核心同步类 hook 降级为可选：符号缺失时输出 `optional hook group [...] is unavailable on sdk_int=...` 警告并继续初始化；API 35 及以下保持原有必需语义
+  - 新增 `DoCollection`（`JitCodeCache`）候选 hook，兼容新版 ART 符号改名
+  - `GetMethodShorty` 符号缺失时新增 JNI 反射兜底：根据方法返回类型与参数类型生成 shorty（构造函数返回 `V`），不再中断初始化
+  - 初始化失败日志补充 hook 分组名与当前 `sdk_int`，便于通过日志定位具体缺失符号
+
 ## [1.4.3] - 2026-12-18
 
 ### 新增 / 优化

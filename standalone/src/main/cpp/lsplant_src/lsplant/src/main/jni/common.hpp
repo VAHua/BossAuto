@@ -55,6 +55,9 @@ inline auto GetAndroidApiLevel() {
     return kApiLevel;
 }
 
+// Android 16 (API 36) 起 libart 不再导出部分 LSPlant 依赖的同步类 hook 符号
+inline static constexpr int kSdkAndroid16 = 36;
+
 inline auto IsJavaDebuggable(JNIEnv *env) {
     static auto kDebuggable = [&env]() {
         auto sdk_int = GetAndroidApiLevel();

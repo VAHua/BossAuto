@@ -15,14 +15,24 @@ class JitCodeCache {
         }
     }
 
+    static void MoveObsoleteMethods(JitCodeCache *thiz) {
+        auto movements = GetJitMovements();
+        LOGD("Before jit cache gc, moving %zu hooked methods", movements.size());
+        for (auto [target, backup] : movements) {
+            MoveObsoleteMethod(thiz, target, backup);
+        }
+    }
+
     CREATE_MEM_HOOK_STUB_ENTRY("_ZN3art3jit12JitCodeCache19GarbageCollectCacheEPNS_6ThreadE", void,
                                GarbageCollectCache, (JitCodeCache * thiz, Thread *self), {
-                                   auto movements = GetJitMovements();
-                                   LOGD("Before jit cache gc, moving %zu hooked methods",
-                                        movements.size());
-                                   for (auto [target, backup] : movements) {
-                                       MoveObsoleteMethod(thiz, target, backup);
-                                   }
+                                   MoveObsoleteMethods(thiz);
+                                   backup(thiz, self);
+                               });
+
+    // Android 16+ 可能将 GarbageCollectCache 改名为 DoCollection
+    CREATE_MEM_HOOK_STUB_ENTRY("_ZN3art3jit12JitCodeCache12DoCollectionEPNS_6ThreadE", void,
+                               DoCollection, (JitCodeCache * thiz, Thread *self), {
+                                   MoveObsoleteMethods(thiz);
                                    backup(thiz, self);
                                });
 
@@ -34,12 +44,29 @@ public:
                     MoveObsoleteMethod,
                     "_ZN3art3jit12JitCodeCache18MoveObsoleteMethodEPNS_9ArtMethodES3_"))
                 [[unlikely]] {
-                return false;
+                if (sdk_int >= kSdkAndroid16) {
+                    LOGW("optional hook group [MoveObsoleteMethod] is unavailable on sdk_int=%d, "
+                         "continue without it",
+                         sdk_int);
+                } else {
+                    LOGE("required hook group [MoveObsoleteMethod] is unavailable on sdk_int=%d",
+                         sdk_int);
+                    return false;
+                }
             }
         }
         if (sdk_int >= __ANDROID_API_N__) [[likely]] {
-            if (!HookSyms(handler, GarbageCollectCache)) [[unlikely]] {
-                return false;
+            if (!HookSyms(handler, GarbageCollectCache, DoCollection)) [[unlikely]] {
+                if (sdk_int >= kSdkAndroid16) {
+                    LOGW("optional hook group [GarbageCollectCache/DoCollection] is unavailable "
+                         "on sdk_int=%d, continue without it",
+                         sdk_int);
+                } else {
+                    LOGE("required hook group [GarbageCollectCache/DoCollection] is unavailable "
+                         "on sdk_int=%d",
+                         sdk_int);
+                    return false;
+                }
             }
         }
         return true;

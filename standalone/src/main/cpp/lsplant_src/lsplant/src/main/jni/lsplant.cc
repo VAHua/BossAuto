@@ -613,10 +613,13 @@ bool DoUnHook(ArtMethod *target, ArtMethod *backup) {
     return true;
 }
 
-std::string GetProxyMethodShorty(JNIEnv *env, jobject proxy_method) {
-    const auto return_type = JNI_CallObjectMethod(env, proxy_method, method_get_return_type);
+std::string GetReflectedMethodShorty(JNIEnv *env, jobject method, bool is_constructor) {
+    ScopedLocalRef<jobject> return_type{env, nullptr};
+    if (!is_constructor) {
+        return_type = JNI_CallObjectMethod(env, method, method_get_return_type);
+    }
     const auto parameter_types =
-        JNI_Cast<jobjectArray>(JNI_CallObjectMethod(env, proxy_method, method_get_parameter_types));
+        JNI_Cast<jobjectArray>(JNI_CallObjectMethod(env, method, method_get_parameter_types));
     auto integer_class = JNI_FindClass(env, "java/lang/Integer");
     auto long_class = JNI_FindClass(env, "java/lang/Long");
     auto float_class = JNI_FindClass(env, "java/lang/Float");
@@ -668,11 +671,15 @@ std::string GetProxyMethodShorty(JNIEnv *env, jobject proxy_method) {
         if (env->IsSameObject(type, void_type)) return 'V';
         return 'L';
     };
-    out += type_to_shorty(return_type);
+    out += is_constructor ? 'V' : type_to_shorty(return_type);
     for (const auto &param : parameter_types) {
         out += type_to_shorty(param);
     }
     return out;
+}
+
+std::string GetProxyMethodShorty(JNIEnv *env, jobject proxy_method) {
+    return GetReflectedMethodShorty(env, proxy_method, false);
 }
 }  // namespace
 
@@ -731,12 +738,21 @@ using ::lsplant::IsHooked;
             LOGE("callback_method is not a method of hooker_object");
             return nullptr;
         }
+        std::string shorty;
+        if (__builtin_expect(is_proxy, 0)) {
+            shorty = GetProxyMethodShorty(env, target_method);
+        } else if (const char *native_shorty = ArtMethod::GetMethodShorty(env, target_method);
+                   native_shorty && native_shorty[0]) {
+            shorty = native_shorty;
+        } else {
+            LOGW("GetMethodShorty is unavailable, falling back to JNI reflection for %s",
+                 target->PrettyMethod(true).data());
+            shorty = GetReflectedMethodShorty(env, target_method, target->IsConstructor());
+        }
         std::tie(built_class, hooker_field, hook_method, backup_method) = WrapScope(
             env,
-            BuildDex(env, callback_class_loader,
-                     __builtin_expect(is_proxy, 0) ? GetProxyMethodShorty(env, target_method)
-                                                   : ArtMethod::GetMethodShorty(env, target_method),
-                     is_static, target->IsConstructor() ? "constructor" : target_method_name.get(),
+            BuildDex(env, callback_class_loader, shorty, is_static,
+                     target->IsConstructor() ? "constructor" : target_method_name.get(),
                      class_name.get(), callback_method_name.get()));
         if (!built_class || !hooker_field || !hook_method || !backup_method) {
             LOGE("Failed to generate hooker");

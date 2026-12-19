@@ -23,8 +23,8 @@ android {
         applicationId = "io.github.vahuaer.bosshelper"
         minSdk = 26
         targetSdk = 34
-        versionCode = 36
-        versionName = "1.4.3"
+        versionCode = 37
+        versionName = "1.4.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
