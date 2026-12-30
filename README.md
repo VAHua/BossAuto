@@ -196,15 +196,15 @@ AI 聊天功能（在聊天页打开时生效）：
 
 | 版本 | Release 安装包 | 包名 | 适用方式 |
 | --- | --- | --- | --- |
-| **Root 版** | `BOSS_Auto_v1.6.10.apk` | `io.github.vahuaer.bosshelper` | LSPosed / Zygisk |
-| **免Root 版** | `BOSS_Auto_Rootless_v1.6.10.apk` | `io.github.vahuaer.bosshelper.rootless` | NPatch / LSPatch 内置 |
+| **Root 版** | `BOSS_Auto_v1.6.12.apk` | `io.github.vahuaer.bosshelper` | LSPosed / Zygisk |
+| **免Root 版** | `BOSS_Auto_Rootless_v1.6.12.apk` | `io.github.vahuaer.bosshelper.rootless` | NPatch / LSPatch 内置 |
 | **Zygisk 模块** | `BOSS_Auto_Zygisk_v1.6.10.zip` | - | Root 版配合 Magisk / KernelSU + Zygisk |
 
 > 两个版本的包名、Provider Authority 与回环通信端口完全独立，可在同一台手机上同时安装、数据互不干扰。
 
 ### LSPosed 模式（Root 版）
 
-1. 下载并安装 Root 版 `BOSS_Auto_v1.6.10.apk`。
+1. 下载并安装 Root 版 `BOSS_Auto_v1.6.12.apk`。
 2. 打开 LSPosed → 模块 → 启用 **BOSS Auto**。
 3. 作用域勾选 **BOSS 直聘（com.hpbr.bosszhipin）**。
 4. 强制停止 BOSS 直聘。
@@ -216,7 +216,7 @@ AI 聊天功能（在聊天页打开时生效）：
 
 1. 确保 Magisk / KernelSU 已启用 Zygisk。
 2. 刷入 `BOSS_Auto_Zygisk_v1.6.10.zip`，重启手机。
-3. 安装 Root 版控制端 APK `BOSS_Auto_v1.6.10.apk`。
+3. 安装 Root 版控制端 APK `BOSS_Auto_v1.6.12.apk`。
 4. **在 LSPosed 中停用 BOSS Auto 对 BOSS 直聘的作用域**，避免重复 Hook。
 5. 强制停止 BOSS 直聘，再打开。
 
@@ -224,8 +224,8 @@ AI 聊天功能（在聊天页打开时生效）：
 
 ### NPatch / LSPatch 免Root 内置模式（实验性）
 
-1. 先正常安装**免Root 版**控制端 APK `BOSS_Auto_Rootless_v1.6.10.apk`（包名 `io.github.vahuaer.bosshelper.rootless`，用于配置、简历、AI 设置与数据统计，需保持安装）。
-2. 使用 **NPatch**（推荐 Local 模式）或 **LSPatch** 对 `BOSS 直聘`（`com.hpbr.bosszhipin`）进行本地/内置打包，并嵌入**同一个 Rootless APK** `BOSS_Auto_Rootless_v1.6.10.apk` 作为模块；目标应用为 Split APK 时需同时传入 base 与全部 split。
+1. 先正常安装**免Root 版**控制端 APK `BOSS_Auto_Rootless_v1.6.12.apk`（包名 `io.github.vahuaer.bosshelper.rootless`，用于配置、简历、AI 设置与数据统计，需保持安装）。
+2. 使用 **NPatch**（推荐 Local 模式）或 **LSPatch** 对 `BOSS 直聘`（`com.hpbr.bosszhipin`）进行本地/内置打包，并嵌入**同一个 Rootless APK** `BOSS_Auto_Rootless_v1.6.12.apk` 作为模块；目标应用为 Split APK 时需同时传入 base 与全部 split。
 3. 不要修改目标应用包名；若目标应用存在签名校验，可在 NPatch 中适当提高签名绕过等级（建议从默认 High 开始测试）。
 4. 安装处理后的 BOSS 直聘（与已安装的原版签名不同，需先卸载原版并注意备份数据），打开免Root 版控制端后进入 BOSS 直聘；仪表盘显示「LSPatch / NPatch 模式」与心跳即注入成功。
 5. 免Root 版自动更新会下载 `BOSS_Auto_Rootless_v*.apk`，Root 版会下载 `BOSS_Auto_v*.apk`，两者互不影响；使用 NPatch 集成模式 / LSPatch 内置模式时，模块更新后需重新打包目标应用，Local 模式只需在管理器中更新模块。
@@ -257,9 +257,11 @@ AI 聊天功能（在聊天页打开时生效）：
 
 ## 🔗 友情链接
 
-- **智联海投助手（浏览器脚本）**：[Greasy Fork](https://greasyfork.org/zh-CN/scripts/611163-ai-%E6%99%BA%E8%81%94%E6%B5%B7%E6%8A%95%E5%8A%A9%E6%89%8B) ｜ [ScriptCat](https://scriptcat.org/zh-CN/script-show-page/9670)
-- **BOSS海投助手（浏览器脚本）**：[Greasy Fork](https://greasyfork.org/zh-CN/scripts/611004-ai-boss%E6%B5%B7%E6%8A%95%E5%8A%A9%E6%89%8B) ｜ [ScriptCat](https://scriptcat.org/zh-CN/script-show-page/9655)
-- **猎聘海投助手（浏览器脚本）**：[Greasy Fork](https://greasyfork.org/zh-CN/scripts/613712-ai-%E7%8C%8E%E8%81%98%E6%B5%B7%E6%8A%95%E5%8A%A9%E6%89%8B) ｜ [ScriptCat](https://scriptcat.org/zh-CN/script-show-page/9923)
+- **BOSS海投助手（浏览器脚本）**：[Greasy Fork](https://greasyfork.org/zh-CN/scripts/611004-ai-boss%E6%B5%B7%E6%8A%95%E5%8A%A9%E6%89%8B) ｜ [ScriptCat](https://scriptcat.org/zh-CN/script-show-page/9655) ｜ [GitHub](https://github.com/VAHua/boss-haitou)
+- **智联海投助手（浏览器脚本）**：[Greasy Fork](https://greasyfork.org/zh-CN/scripts/611163-ai-%E6%99%BA%E8%81%94%E6%B5%B7%E6%8A%95%E5%8A%A9%E6%89%8B) ｜ [ScriptCat](https://scriptcat.org/zh-CN/script-show-page/9670) ｜ [GitHub](https://github.com/VAHua/zhilian-haitou)
+- **猎聘海投助手（浏览器脚本）**：[Greasy Fork](https://greasyfork.org/zh-CN/scripts/613712-ai-%E7%8C%8E%E8%81%98%E6%B5%B7%E6%8A%95%E5%8A%A9%E6%89%8B) ｜ [ScriptCat](https://scriptcat.org/zh-CN/script-show-page/9923) ｜ [GitHub](https://github.com/VAHua/liepin-haitou)
+- **前程无忧51job海投助手（浏览器脚本）**：[Greasy Fork](https://greasyfork.org/zh-CN/scripts/613832-ai-%E5%89%8D%E7%A8%8B%E6%97%A0%E5%BF%A751job%E6%B5%B7%E6%8A%95%E5%8A%A9%E6%89%8B) ｜ [ScriptCat](https://scriptcat.org/zh-CN/script-show-page/9935) ｜ [GitHub](https://github.com/VAHua/51job-haitou)
+- **鱼泡招聘海投助手（浏览器脚本）**：[Greasy Fork](https://greasyfork.org/zh-CN/scripts/613833-ai-%E9%B1%BC%E6%B3%A1%E6%8B%9B%E8%81%98%E6%B5%B7%E6%8A%95%E5%8A%A9%E6%89%8B) ｜ [ScriptCat](https://scriptcat.org/zh-CN/script-show-page/9936) ｜ [GitHub](https://github.com/VAHua/yupao-haitou)
 
 ## ❤️ 支持作者
 
